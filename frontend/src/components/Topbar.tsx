@@ -2,6 +2,7 @@ import { SignedOut, UserButton } from "@clerk/clerk-react";
 import { Headphones } from "lucide-react";
 import { Link } from "react-router-dom";
 import SignInOAuthButtons from "./SignInOAuthButtons";
+import { clerkKey } from "@/lib/config";
 import { useAuthStore } from "@/stores/useAuthStore";
 
 export default function Topbar() {
@@ -9,7 +10,7 @@ export default function Topbar() {
 	return (
 		<div className="profile">
 			{isAdmin && <Link to="/admin">Manage</Link>}
-			{import.meta.env.MODE !== "demo" && import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ? (
+			{clerkKey ? (
 				<>
 					<SignedOut>
 						<SignInOAuthButtons />

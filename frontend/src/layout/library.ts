@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useOutletContext } from "react-router-dom";
 import type { Album, Song } from "@/types";
+import { getAlbums } from "@/lib/catalog";
 import { axiosInstance } from "@/lib/axios";
 import { useAuthStore } from "@/stores/useAuthStore";
 
@@ -15,9 +16,8 @@ export function useLibrary() {
 	useEffect(() => {
 		const controller = new AbortController();
 		const { signal } = controller;
-		axiosInstance
-			.get("/albums", { signal })
-			.then((r) => setAlbums(r.data))
+		getAlbums(signal)
+			.then(setAlbums)
 			.catch(() => {
 				if (!signal.aborted) toast.error("Could not load albums");
 			});

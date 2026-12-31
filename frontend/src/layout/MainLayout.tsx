@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Compass, Heart, ListMusic, MessageCircle, Users } from "lucide-react";
 import { useState } from "react";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { assetBase } from "@/lib/config";
 import { useLibrary } from "./library";
 import FriendsActivity from "./components/FriendsActivity";
 import { PlaybackControls } from "./components/PlaybackControls";
@@ -15,7 +16,7 @@ export default function MainLayout() {
 		<div className="lane">
 			<aside className="rail">
 				<NavLink to="/" className="brand">
-					<img alt="" src="/mark.svg" />
+					<img alt="" src={assetBase + "mark.svg"} />
 					Soundlane
 				</NavLink>
 				<nav aria-label="Music">

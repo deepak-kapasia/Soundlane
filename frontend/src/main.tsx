@@ -5,13 +5,15 @@ import "./index.css";
 import "./soundlane.css";
 import App from "./App";
 import { ClerkProvider } from "@clerk/clerk-react";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, HashRouter } from "react-router-dom";
 import AuthProvider from "./providers/AuthProvider";
 
-const key = import.meta.env.MODE !== "demo" && import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+import { clerkKey as key, isPages } from "./lib/config";
+
+const Router = isPages ? HashRouter : BrowserRouter;
 createRoot(document.getElementById("root")!).render(
 	<StrictMode>
-		<BrowserRouter>
+		<Router>
 			{key ? (
 				<ClerkProvider publishableKey={key} afterSignOutUrl="/">
 					<AuthProvider>
@@ -21,6 +23,6 @@ createRoot(document.getElementById("root")!).render(
 			) : (
 				<App />
 			)}
-		</BrowserRouter>
+		</Router>
 	</StrictMode>,
 );

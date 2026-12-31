@@ -55,3 +55,27 @@ jobs:
           curl -fsS "$base/" | grep -q '<title>Soundlane'
           status=$(curl -fsS --range 0-31 -o /dev/null -w '%{http_code}' "$base/previews/1.mp3")
           test "$status" = 206
+      - run: npm run build:pages
+      - name: Test the Pages build on desktop and phone
+        run: TEST_PAGES=1 npm run test:web
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: .pages
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: soundlane-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5

@@ -1,10 +1,11 @@
 const { test, expect } = require("@playwright/test");
+const pages = process.env.TEST_PAGES === "1";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const link = (page, name) => page.getByRole("link", { name, exact: true });
 const tracks = (page) => page.locator("li.track");
 
 test("search, album filters, pagination and empty states", async ({ page }) => {
-	await page.goto("/");
+	await page.goto("./");
 	await expect(tracks(page)).toHaveCount(6);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 	await button(page, "Load more · 6 of 8").click();
@@ -25,7 +26,7 @@ test("search, album filters, pagination and empty states", async ({ page }) => {
 	await expect(tracks(page)).toHaveCount(4);
 });
 test("liked tracks survive reload and can be removed", async ({ page }) => {
-	await page.goto("/");
+	await page.goto("./");
 	await button(page, "Like Daybreak").click();
 	await expect(button(page, "Like Daybreak")).toHaveAttribute("aria-pressed", "true");
 	await page.reload();
@@ -36,7 +37,7 @@ test("liked tracks survive reload and can be removed", async ({ page }) => {
 	await expect(page.getByText(/Tap a heart/)).toBeVisible();
 });
 test("real audio plays, seeks, advances through a custom queue and pauses", async ({ page }) => {
-	await page.goto("/");
+	await page.goto("./");
 	const audio = page.locator("audio");
 	await button(page, "Play track").click();
 	await expect.poll(() => audio.evaluate((el) => el.currentTime)).toBeGreaterThan(0);
@@ -56,8 +57,9 @@ test("real audio plays, seeks, advances through a custom queue and pauses", asyn
 	await expect(tracks(page)).toHaveCount(6);
 });
 test("a failed request can be retried and a delayed search cannot overwrite new results", async ({ page }) => {
+	test.skip(pages, "Pages filters a local snapshot instead of sending search requests");
 	await page.route("**/api/songs/search?**", (r) => r.abort(), { times: 1 });
-	await page.goto("/");
+	await page.goto("./");
 	await button(page, "Try again").click();
 	await expect(tracks(page)).toHaveCount(6);
 	const search = page.getByRole("textbox");
@@ -77,4 +79,18 @@ test("a failed request can be retried and a delayed search cannot overwrite new 
 	await expect(tracks(page)).toContainText(["Blue Hour", "Last Light"]);
 	resume();
 	await expect(tracks(page)).toContainText(["Blue Hour", "Last Light"]);
+});
+
+test("Pages can retry loading the catalog and restore an album from its URL", async ({ page }) => {
+	test.skip(!pages, "Only applies to the static catalog");
+	await page.route("**/songs.json", (route) => route.abort(), { times: 1 });
+	await page.goto("./");
+	await button(page, "Try again").click();
+	await expect(tracks(page)).toHaveCount(6);
+	await expect.poll(() => page.locator(".track img").first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+	await link(page, "Quiet Hours").click();
+	await expect(page).toHaveURL(/#\/albums\/\d+$/);
+	await page.reload();
+	await expect(tracks(page)).toHaveCount(4);
+	await expect(tracks(page).first()).toContainText("Blue Hour");
 });

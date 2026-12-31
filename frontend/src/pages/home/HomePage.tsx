@@ -4,12 +4,11 @@ import { Link, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import Topbar from "@/components/Topbar";
 import { useCollection } from "@/layout/library";
-import { axiosInstance } from "@/lib/axios";
+import { searchSongs, spotlightArt, type TrackPage } from "@/lib/catalog";
 import { formatTime } from "@/lib/time";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import type { Song } from "@/types";
 
-type Page = { items: Song[]; total: number; nextPage: number | null };
 type Props = { view?: "discover" | "queue" | "liked" };
 
 const Track = memo(function Track({
@@ -110,7 +109,7 @@ export default function HomePage({ view = "discover" }: Props) {
 	const [sort, setSort] = useState<"newest" | "title">("newest");
 	const [page, setPage] = useState(1);
 	const [retry, setRetry] = useState(0);
-	const [result, setResult] = useState<Page>({ items: [], total: 0, nextPage: null });
+	const [result, setResult] = useState<TrackPage>({ items: [], total: 0, nextPage: null });
 	const [loading, setLoading] = useState(view === "discover");
 	const [failed, setFailed] = useState(false);
 	const input = useRef<HTMLInputElement>(null);
@@ -126,10 +125,7 @@ export default function HomePage({ view = "discover" }: Props) {
 		const timer = setTimeout(
 			async () => {
 				try {
-					const { data } = await axiosInstance.get<Page>("/songs/search", {
-						params: { q: term, album: albumId, page, limit: 6, sort },
-						signal,
-					});
+					const data = await searchSongs({ q: term, album: albumId, page, limit: 6, sort }, signal);
 					if (signal.aborted) return;
 					setResult((old) => ({ ...data, items: page === 1 ? data.items : [...old.items, ...data.items] }));
 					if (!usePlayerStore.getState().queue.length && page === 1) start(data.items, 0, false);
@@ -215,7 +211,7 @@ export default function HomePage({ view = "discover" }: Props) {
 						className="spotlight"
 						style={{
 							backgroundImage:
-								'url("' + (spotlight.imageUrl === "/art/1.png" ? "/art/sky.png" : spotlight.imageUrl) + '")',
+								'url("' + spotlightArt(spotlight.imageUrl) + '")',
 						}}
 					>
 						<div>

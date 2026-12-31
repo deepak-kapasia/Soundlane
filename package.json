@@ -6,6 +6,7 @@
 		"setup": "npm ci --no-audit && npm ci --no-audit --prefix backend && npm ci --no-audit --prefix frontend && npm ci --no-audit --prefix mobile",
 		"build": "npm ci --no-audit --prefix backend && npm ci --no-audit --prefix frontend && npm run build --prefix frontend",
 		"start": "npm start --prefix backend",
+		"build:pages": "npm run build --prefix frontend -- --mode pages && node scripts/export-pages.mjs",
 		"demo": "npm run build --prefix frontend -- --mode demo && node backend/src/demo.js",
 		"test": "node --test backend/test/*.test.js",
 		"test:web": "playwright test",

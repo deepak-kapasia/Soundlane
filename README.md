@@ -1,10 +1,18 @@
 # Soundlane
 
+[**Open the live player**](https://deepak-kapasia.github.io/Spotify-clone/) · No account required.
+
 A music discovery app for web, Android and iOS. Search by track or artist, save a favorite, and put another track next in the queue. The included guest preview plays eight original instrumental clips without cloud credentials.
 
 [![Soundlane checks](https://github.com/deepak-kapasia/Spotify-clone/actions/workflows/checks.yml/badge.svg)](https://github.com/deepak-kapasia/Spotify-clone/actions/workflows/checks.yml)
 
 ![Soundlane web player with search, album filters, an illustrated sunset and a playback queue](docs/player.png)
+
+## Public demo
+
+GitHub Pages serves the React guest player and a snapshot of the SQLite catalog. Search and album filters run in the browser. Likes are saved on the current device. Sign-in, synced libraries, messaging and uploads require the connected server described below.
+
+Each successful check on `main` publishes the tested build. Run `npm run build:pages` after setup to create it locally. Run `npm run preview --prefix frontend -- --mode pages` and open the printed URL ending in `/Spotify-clone/`.
 
 ## Try it locally
 

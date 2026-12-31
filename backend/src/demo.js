@@ -18,7 +18,7 @@ const tracks = [
 const key = (n) => String(n).padStart(24, "0");
 const artwork = (n) => "/art/" + n + ".png";
 
-export function demoApp() {
+export function demoApp(root = fileURLToPath(new URL("../../frontend/dist", import.meta.url))) {
 	const app = express();
 	const db = new DatabaseSync(":memory:");
 	const albums = ["City Lights", "Quiet Hours"].map((title, i) => ({
@@ -90,7 +90,6 @@ export function demoApp() {
 		}),
 	);
 	app.use("/api", (_, res) => res.status(404).json({ message: "Unavailable in preview" }));
-	const root = fileURLToPath(new URL("../../frontend/dist", import.meta.url));
 	app.use(express.static(root));
 	app.get("*", (_, res) => res.sendFile(resolve(root, "index.html")));
 	return app;

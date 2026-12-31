@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { once } from "node:events";
 import { demoApp } from "../src/demo.js";
 
 test("the preview exposes paginated, read-only music discovery and seekable previews", async (t) => {
-	const app = demoApp();
+	// Test HTTP range handling even before Vite has built the web client.
+	const app = demoApp(fileURLToPath(new URL("../../frontend/public", import.meta.url)));
 	const server = app.listen(0, "127.0.0.1");
 	await once(server, "listening");
 	t.after(() => {

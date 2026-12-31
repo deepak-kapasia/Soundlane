@@ -3,15 +3,25 @@ import toast from "react-hot-toast";
 import { useOutletContext } from "react-router-dom";
 import type { Album, Song } from "@/types";
 import { getAlbums } from "@/lib/catalog";
+import { assetBase, isPages } from "@/lib/config";
 import { axiosInstance } from "@/lib/axios";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatStore } from "@/stores/useChatStore";
 
 const guestKey = "soundlane.likes.v1";
+// Guest likes saved before the Pages rename contain absolute URLs from Atlas.
+const oldMedia = "https://deepak-kapasia.github.io/Spotify-clone/";
+const restoreMedia = (url: string) => url.startsWith(oldMedia)
+	? (isPages ? assetBase : "https://deepak-kapasia.github.io/Soundlane/") + url.slice(oldMedia.length)
+	: url;
+
 function guestLikes(): Song[] {
 	try {
 		const saved = JSON.parse(localStorage.getItem(guestKey) || "[]");
-		return Array.isArray(saved) ? saved.filter(s => /^[0-9a-f]{24}$/i.test(s?._id) && s.title && s.audioUrl) : [];
+		if (!Array.isArray(saved)) return [];
+		return saved
+			.filter(s => /^[0-9a-f]{24}$/i.test(s?._id) && s.title && typeof s.audioUrl === "string" && typeof s.imageUrl === "string")
+			.map(s => ({ ...s, audioUrl: restoreMedia(s.audioUrl), imageUrl: restoreMedia(s.imageUrl) }));
 	} catch { return []; }
 }
 

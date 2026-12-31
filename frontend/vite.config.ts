@@ -4,7 +4,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig(({ mode }) => ({
 	plugins: [react()],
-	base: mode === "pages" ? "/Spotify-clone/" : "/",
+	base: mode === "pages" ? "/Soundlane/" : "/",
 	// The Pages exporter copies just the artwork and audio in the guest catalog.
 	build: mode === "pages" ? { copyPublicDir: false, outDir: "../.pages", emptyOutDir: true } : {},
 	resolve: {

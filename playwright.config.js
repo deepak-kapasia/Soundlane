@@ -1,7 +1,7 @@
 const { defineConfig } = require("@playwright/test");
 const pages = process.env.TEST_PAGES === "1";
 const live = process.env.TEST_LIVE_URL;
-const baseURL = live || (pages ? "http://127.0.0.1:4182/Spotify-clone/" : "http://127.0.0.1:4181/");
+const baseURL = live || (pages ? "http://127.0.0.1:4182/Soundlane/" : "http://127.0.0.1:4181/");
 module.exports = defineConfig({
 	testDir: "./tests",
 	use: { baseURL, channel: process.env.PLAYWRIGHT_CHANNEL, trace: "retain-on-failure" },

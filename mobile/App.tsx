@@ -13,6 +13,10 @@ type Page = { items: Song[]; nextPage: number | null };
 const fileUrl = (path: string) => (path.startsWith("/") ? base + path : path);
 const green = "#c9f67a";
 const storageKey = "soundlane.likes." + base;
+const oldMedia = "https://deepak-kapasia.github.io/Spotify-clone/";
+const restoreMedia = (url: string) => url.startsWith(oldMedia)
+	? "https://deepak-kapasia.github.io/Soundlane/" + url.slice(oldMedia.length)
+	: url;
 
 const Track = memo(function Track({
 	song,
@@ -86,7 +90,9 @@ function Library() {
 		void AsyncStorage.getItem(storageKey)
 			.then((value) => {
 				const list = JSON.parse(value || "[]");
-				if (Array.isArray(list)) setFavorites(list.filter((s) => s?._id && s.audioUrl && s.imageUrl));
+				if (Array.isArray(list)) setFavorites(list
+					.filter((s) => s?._id && typeof s.audioUrl === "string" && typeof s.imageUrl === "string")
+					.map((s) => ({ ...s, audioUrl: restoreMedia(s.audioUrl), imageUrl: restoreMedia(s.imageUrl) })));
 			})
 			.catch(() => setStorageError(true))
 			.finally(() => setHydrated(true));

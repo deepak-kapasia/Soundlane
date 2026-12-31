@@ -1,10 +1,10 @@
 # Soundlane
 
-[**Open the live player**](https://deepak-kapasia.github.io/Spotify-clone/) · No account required.
+[**Open the live player**](https://deepak-kapasia.github.io/Soundlane/) · No account required.
 
 A music discovery app for web, Android and iOS. Search by track or artist, save a favorite, and put another track next in the queue. The included guest preview plays eight original instrumental clips without cloud credentials.
 
-[![Soundlane checks](https://github.com/deepak-kapasia/Spotify-clone/actions/workflows/checks.yml/badge.svg)](https://github.com/deepak-kapasia/Spotify-clone/actions/workflows/checks.yml)
+[![Soundlane checks](https://github.com/deepak-kapasia/Soundlane/actions/workflows/checks.yml/badge.svg)](https://github.com/deepak-kapasia/Soundlane/actions/workflows/checks.yml)
 
 ![Soundlane web player with search, album filters, an illustrated sunset and a playback queue](docs/player.png)
 
@@ -24,13 +24,13 @@ The public preview uses a separate Clerk development instance with Google and em
 
 The API verifies Clerk session signatures using the issuer's public signing keys. The preview directory uses generated aliases and does not copy email addresses, names or account photos. The public deployment leaves admin uploads disabled.
 
-Each successful check on `main` publishes the tested build. Run `npm run build:pages` after setup to create it locally. Run `npm run preview --prefix frontend -- --mode pages` and open the printed URL ending in `/Spotify-clone/`.
+Each successful check on `main` publishes the tested build. Run `npm run build:pages` after setup to create it locally. Run `npm run preview --prefix frontend -- --mode pages` and open the printed URL ending in `/Soundlane/`.
 
 ## Render deployment
 
-The service runs the [backend-only release](https://github.com/deepak-kapasia/Spotify-clone/tree/render-api) with Node 22, `npm ci --omit=dev --no-audit` and `npm start`. The health check at `/api/health` pings MongoDB. To release a tested backend commit, run `sh scripts/publish-api.sh` from that commit. The script pushes only the runtime source and package manifests to `render-api`. Render deploys that branch automatically.
+The service runs the [backend-only release](https://github.com/deepak-kapasia/Soundlane/tree/render-api) with Node 22, `npm ci --omit=dev --no-audit` and `npm start`. The health check at `/api/health` pings MongoDB. To release a tested backend commit, run `sh scripts/publish-api.sh` from that commit. The script pushes only the runtime source and package manifests to `render-api`. Render deploys that branch automatically.
 
-- Set `CATALOG_ONLY=false`, `PREVIEW_API=true`, `CLERK_ISSUER` to the Clerk Frontend API origin, `NODE_ENV=production`, `CLIENT_URL=https://deepak-kapasia.github.io` and `PREVIEW_BASE_URL=https://deepak-kapasia.github.io/Spotify-clone/` on Render.
+- Set `CATALOG_ONLY=false`, `PREVIEW_API=true`, `CLERK_ISSUER` to the Clerk Frontend API origin, `NODE_ENV=production`, `CLIENT_URL=https://deepak-kapasia.github.io` and `PREVIEW_BASE_URL=https://deepak-kapasia.github.io/Soundlane/` on Render.
 - Store `MONGODB_URI` only in the server environment. Use a database user scoped to `soundlane_demo` and limit the Atlas access list to the service's outbound ranges. Catalog startup inserts missing previews by stable ID and preserves existing records.
 - The Pages build uses the public `VITE_CLERK_PUBLISHABLE_KEY`. The workflow sets `VITE_CATALOG_URL` to `https://soundlane-api.onrender.com/api`. Local Pages builds without that variable use just the bundled catalog.
 

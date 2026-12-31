@@ -44,6 +44,22 @@ test("liked tracks survive reload and can be removed", async ({ page }) => {
 	await button(page, "Like Daybreak").click();
 	await expect(page.getByText(/Tap a heart/)).toBeVisible();
 });
+test("guest likes from the previous Pages address still load artwork and play", async ({ page }) => {
+	test.skip(!pages, "Only the Pages deployment changed its base path");
+	await page.addInitScript(() => {
+		const oldBase = "https://deepak-kapasia.github.io/Spotify-clone/";
+		localStorage.setItem("soundlane.likes.v1", JSON.stringify([{
+			_id: "000000000000000000000003", title: "Daybreak", artist: "Mira Vale", duration: 14,
+			imageUrl: oldBase + "art/3.png", audioUrl: oldBase + "previews/3.mp3",
+		}]));
+	});
+	await page.goto("./");
+	await page.getByRole("link", { name: /Liked tracks/ }).click();
+	await expect(tracks(page).locator("img")).toHaveAttribute("src", "/Soundlane/art/3.png");
+	await tracks(page).locator("button.trackName").click();
+	await expect.poll(() => page.locator("audio").evaluate((el) => el.currentTime)).toBeGreaterThan(0);
+	await expect(page.locator("audio")).toHaveAttribute("src", /\/Soundlane\/previews\/3\.mp3$/);
+});
 test("real audio plays, seeks, advances through a custom queue and pauses", async ({ page }) => {
 	await page.goto("./");
 	const audio = page.locator("audio");

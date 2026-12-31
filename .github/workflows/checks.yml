@@ -36,7 +36,13 @@ jobs:
             mobile/package-lock.json
       - run: npm run setup
       - run: npm run check
-      - run: npx playwright install --with-deps chromium --only-shell
+      - name: Select the browser for Playwright
+        run: |
+          if [ -x /opt/google/chrome/chrome ]; then
+            echo "PLAYWRIGHT_CHANNEL=chrome" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium --only-shell
+          fi
       - run: npm run test:web
       - run: npm run export --prefix mobile
       - run: docker build --tag soundlane:preview .

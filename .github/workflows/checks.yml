@@ -17,6 +17,7 @@ jobs:
     env:
       TEST_MONGO_LOCAL: "1"
       EXPO_NO_TELEMETRY: "1"
+      VITE_CATALOG_URL: https://soundlane-api.onrender.com/api
     steps:
       - uses: actions/checkout@v6
         with:

@@ -10,9 +10,19 @@ A music discovery app for web, Android and iOS. Search by track or artist, save 
 
 ## Public demo
 
-GitHub Pages serves the React guest player and a snapshot of the SQLite catalog. Search and album filters run in the browser. Likes are saved on the current device. Sign-in, synced libraries, messaging and uploads require the connected server described below.
+GitHub Pages serves the React player, artwork and audio. The [Express API on Render](https://soundlane-api.onrender.com/) reads the catalog from MongoDB Atlas. Try the [database health check](https://soundlane-api.onrender.com/api/health), [albums](https://soundlane-api.onrender.com/api/albums) or [artist search](https://soundlane-api.onrender.com/api/songs/search?q=cedar).
+
+If the API is unreachable or takes longer than two seconds, the player uses the exported SQLite catalog. After a connection failure it tries Render again on a new request after 15 seconds. Likes stay on the device. The public service does not expose sign-in, library sync, messaging or uploads.
 
 Each successful check on `main` publishes the tested build. Run `npm run build:pages` after setup to create it locally. Run `npm run preview --prefix frontend -- --mode pages` and open the printed URL ending in `/Spotify-clone/`.
+
+## Render deployment
+
+The service runs the [backend-only release](https://github.com/deepak-kapasia/Spotify-clone/tree/render-api) with Node 22, `npm ci --omit=dev --no-audit` and `npm start`. The health check at `/api/health` pings MongoDB. To release a tested backend commit, run `sh scripts/publish-api.sh` from that commit. The script pushes only the runtime source and package manifests to `render-api`. Render deploys that branch automatically.
+
+- Set `CATALOG_ONLY=true`, `NODE_ENV=production`, `CLIENT_URL=https://deepak-kapasia.github.io` and `PREVIEW_BASE_URL=https://deepak-kapasia.github.io/Spotify-clone/` on Render.
+- Store `MONGODB_URI` only in the server environment. Use a database user scoped to `soundlane_demo` and limit the Atlas access list to the service's outbound ranges. Catalog startup inserts missing previews by stable ID and preserves existing records.
+- The Pages workflow sets the public `VITE_CATALOG_URL` to `https://soundlane-api.onrender.com/api`. Local Pages builds without that variable use just the bundled catalog.
 
 ## Try it locally
 
@@ -36,13 +46,13 @@ Open [the local player](http://127.0.0.1:4176). The Express server serves the co
 
 The [native client](mobile/App.tsx) uses a virtualized FlatList, Expo Audio and device-local AsyncStorage. It shares the REST catalog with the browser and supports search, pagination, likes, and previous, next and automatic track changes. Account sync, messages and admin tools are web features.
 
-For a physical device, use a trusted Wi-Fi network. Start the **guest** server on your computer with `HOST=0.0.0.0 npm run demo`. In a second terminal, replace the example address below with the computer's LAN address or an HTTPS preview server. Use an Expo SDK 58 compatible client.
+Run `npm start --prefix mobile` to use the hosted API. To use your local catalog instead, connect both devices to a trusted Wi-Fi network. Start the **guest** server on your computer with `HOST=0.0.0.0 npm run demo`. In a second terminal, replace the example address below with the computer's LAN address or an HTTPS preview server. Use an Expo SDK 58 compatible client.
 
 ```sh
 EXPO_PUBLIC_SERVER_URL=http://192.168.1.10:4176 npm start --prefix mobile
 ```
 
-The iOS simulator can use the default server address. The Android emulator can use `http://10.0.2.2:4176`. If the device blocks plain HTTP, use HTTPS.
+For local testing the iOS simulator can use `http://localhost:4176`. The Android emulator can use `http://10.0.2.2:4176`. If the device blocks plain HTTP, use HTTPS.
 
 ## Connected web mode
 

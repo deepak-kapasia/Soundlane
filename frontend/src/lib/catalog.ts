@@ -5,15 +5,34 @@ import { assetBase, isPages } from "./config";
 export type TrackPage = { items: Song[]; total: number; nextPage: number | null };
 type Query = { q: string; album?: string; page: number; limit: number; sort: "newest" | "title" };
 
-export async function getAlbums(signal: AbortSignal) {
-	const path = isPages ? "albums.json" : "/albums";
-	return (await axiosInstance.get<Album[]>(path, { signal })).data;
+const pagesApi = import.meta.env.VITE_CATALOG_URL;
+let retryAt = 0;
+
+// Only the guest player may fall back to public files. Never substitute them for private API data.
+async function catalogRequest<T>(path: string, signal: AbortSignal, params?: Query): Promise<T | null> {
+	if (!isPages) return (await axiosInstance.get<T>(path, { params, signal })).data;
+	if (!pagesApi || Date.now() < retryAt) return null;
+	try {
+		const response = await axiosInstance.get<T>(path, { baseURL: pagesApi, params, signal, timeout: 2000 });
+		if (!String(response.headers["content-type"]).includes("application/json")) return null;
+		return response.data;
+	} catch (error) {
+		if (signal.aborted) throw error;
+		// Don't delay every keystroke while the free API instance is starting.
+		retryAt = Date.now() + 15000;
+		return null;
+	}
 }
 
-// Pages serves a snapshot of the guest catalog. Keep search local after its first successful load.
+export async function getAlbums(signal: AbortSignal) {
+	const result = await catalogRequest<Album[]>("/albums", signal);
+	return result ?? (await axiosInstance.get<Album[]>("albums.json", { signal })).data;
+}
+
 let snapshot: Song[] | undefined;
 export async function searchSongs(params: Query, signal: AbortSignal): Promise<TrackPage> {
-	if (!isPages) return (await axiosInstance.get<TrackPage>("/songs/search", { params, signal })).data;
+	const result = await catalogRequest<TrackPage>("/songs/search", signal, params);
+	if (result) return result;
 	snapshot ??= (await axiosInstance.get<Song[]>("songs.json", { signal })).data;
 	const { q, album, page, limit, sort } = params;
 	const term = q.toLowerCase();
@@ -27,5 +46,6 @@ export async function searchSongs(params: Query, signal: AbortSignal): Promise<T
 }
 
 export function spotlightArt(cover: string) {
-	return cover === (isPages ? "./art/1.png" : "/art/1.png") ? assetBase + "art/sky.png" : cover;
+	const hero = cover === (isPages ? "./art/1.png" : "/art/1.png") || (isPages && cover === location.origin + assetBase + "art/1.png");
+	return hero ? assetBase + "art/sky.png" : cover;
 }

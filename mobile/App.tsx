@@ -7,7 +7,7 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-au
 
 type Song = { _id: string; title: string; artist: string; duration: number; imageUrl: string; audioUrl: string };
 type Page = { items: Song[]; nextPage: number | null };
-const base = (process.env.EXPO_PUBLIC_SERVER_URL || "http://localhost:4176").replace(/\/$/, "");
+const base = (process.env.EXPO_PUBLIC_SERVER_URL || "https://soundlane-api.onrender.com").replace(/\/$/, "");
 const fileUrl = (path: string) => (path.startsWith("/") ? base + path : path);
 const green = "#c9f67a";
 const storageKey = "soundlane.likes." + base;

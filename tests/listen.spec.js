@@ -1,5 +1,13 @@
 const { test, expect } = require("@playwright/test");
 const pages = process.env.TEST_PAGES === "1";
+const live = !!process.env.TEST_LIVE_URL;
+const api = process.env.VITE_CATALOG_URL || "https://soundlane-api.onrender.com/api";
+
+// Local CI must stay deterministic even if Render is asleep. Live runs exercise the real API.
+test.beforeEach(async ({ page }) => {
+	if (pages && !live) await page.route(api + "/**", (route) => route.abort());
+});
+
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const link = (page, name) => page.getByRole("link", { name, exact: true });
 const tracks = (page) => page.locator("li.track");
@@ -57,7 +65,7 @@ test("real audio plays, seeks, advances through a custom queue and pauses", asyn
 	await expect(tracks(page)).toHaveCount(6);
 });
 test("a failed request can be retried and a delayed search cannot overwrite new results", async ({ page }) => {
-	test.skip(pages, "Pages filters a local snapshot instead of sending search requests");
+	test.skip(pages, "Pages has a separate outage fallback");
 	await page.route("**/api/songs/search?**", (r) => r.abort(), { times: 1 });
 	await page.goto("./");
 	await button(page, "Try again").click();
@@ -82,7 +90,8 @@ test("a failed request can be retried and a delayed search cannot overwrite new 
 });
 
 test("Pages can retry loading the catalog and restore an album from its URL", async ({ page }) => {
-	test.skip(!pages, "Only applies to the static catalog");
+	test.skip(!pages, "Only the public player has a snapshot");
+	await page.route(api + "/**", (route) => route.abort());
 	await page.route("**/songs.json", (route) => route.abort(), { times: 1 });
 	await page.goto("./");
 	await button(page, "Try again").click();
@@ -93,4 +102,27 @@ test("Pages can retry loading the catalog and restore an album from its URL", as
 	await page.reload();
 	await expect(tracks(page)).toHaveCount(4);
 	await expect(tracks(page).first()).toContainText("Blue Hour");
+});
+
+test("Pages displays API results without relying on the static snapshot", async ({ page }) => {
+	test.skip(!pages || (!live && !process.env.VITE_CATALOG_URL), "Requires a configured Pages endpoint");
+	await page.route("**/songs.json", (route) => route.abort());
+	await page.route("**/albums.json", (route) => route.abort());
+	if (!live) {
+		const songs = require("../.pages/songs.json");
+		const albums = require("../.pages/albums.json");
+		await page.route(api + "/albums", (route) => route.fulfill({ json: albums }));
+		await page.route(api + "/songs/search?**", (route) => {
+			const q = new URL(route.request().url()).searchParams.get("q");
+			const items = songs.filter((item) => item.artist.toLowerCase().includes(q || "")).slice(0, 6);
+			return route.fulfill({ json: { items, total: items.length, nextPage: null } });
+		});
+	}
+	await page.goto("./");
+	await expect(tracks(page)).toHaveCount(6);
+	await expect(link(page, "Quiet Hours")).toBeVisible();
+	const pending = page.waitForResponse(api + "/songs/search?q=cedar&**");
+	await page.getByRole("textbox").fill("cedar");
+	expect((await pending).status()).toBe(200);
+	await expect(tracks(page)).toContainText(["Slow Motion", "Corner Table"]);
 });

@@ -1,5 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ClerkProvider, useAuth } from "@clerk/expo";
+import { tokenCache } from "@clerk/expo/token-cache";
+import { Inbox, base, clerkKey, canSignIn, useAccount } from "./account";
+import { Alert, AppState, KeyboardAvoidingView, Platform, ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -7,7 +10,6 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-au
 
 type Song = { _id: string; title: string; artist: string; duration: number; imageUrl: string; audioUrl: string };
 type Page = { items: Song[]; nextPage: number | null };
-const base = (process.env.EXPO_PUBLIC_SERVER_URL || "https://soundlane-api.onrender.com").replace(/\/$/, "");
 const fileUrl = (path: string) => (path.startsWith("/") ? base + path : path);
 const green = "#c9f67a";
 const storageKey = "soundlane.likes." + base;
@@ -57,6 +59,11 @@ const Track = memo(function Track({
 });
 
 function Library() {
+	const account = useAccount();
+	const { id, request, socket } = account;
+	const [chat, setChat] = useState(false);
+	const revision = useRef(0);
+	const busy = useRef(new Set<string>());
 	const [query, setQuery] = useState("");
 	const [page, setPage] = useState(1);
 	const [result, setResult] = useState<Page>({ items: [], nextPage: null });
@@ -75,6 +82,7 @@ function Library() {
 	const song = queue[index];
 	useEffect(() => {
 		void setAudioModeAsync({ playsInSilentMode: true }).catch(() => setPlayerError(true));
+		if (id) return;
 		void AsyncStorage.getItem(storageKey)
 			.then((value) => {
 				const list = JSON.parse(value || "[]");
@@ -82,11 +90,31 @@ function Library() {
 			})
 			.catch(() => setStorageError(true))
 			.finally(() => setHydrated(true));
-	}, []);
+	}, [id]);
+	const sync = useCallback(async () => {
+		if (!id) return;
+		const rev = ++revision.current;
+		try {
+			const rows = await request("/library");
+			if (revision.current === rev) {
+				setFavorites(rows);
+				setHydrated(true);
+				setStorageError(false);
+			}
+		} catch { if (revision.current === rev) setStorageError(true); }
+	}, [request, id]);
 	useEffect(() => {
-		if (hydrated)
+		if (!id) return;
+		void sync();
+		socket?.on("connect", sync);
+		socket?.on("library_changed", sync);
+		const sub = AppState.addEventListener("change", state => { if (state === "active") void sync(); });
+		return () => { sub.remove(); socket?.off("connect", sync); socket?.off("library_changed", sync); };
+	}, [id, socket, sync]);
+	useEffect(() => {
+		if (hydrated && !id)
 			void AsyncStorage.setItem(storageKey, JSON.stringify(favorites)).catch(() => setStorageError(true));
-	}, [favorites, hydrated]);
+	}, [favorites, hydrated, id]);
 	useEffect(() => {
 		if (likedOnly) return;
 		const controller = new AbortController();
@@ -124,15 +152,20 @@ function Library() {
 		[likedOnly, favorites, query, result],
 	);
 	const ids = useMemo(() => new Set(favorites.map((t) => t._id)), [favorites]);
-	const like = useCallback(
-		(item: Song) => {
-			if (hydrated)
-				setFavorites((prev) =>
-					prev.some((t) => t._id === item._id) ? prev.filter((t) => t._id !== item._id) : [item, ...prev],
-				);
-		},
-		[hydrated],
-	);
+	const like = useCallback(async (item: Song) => {
+		if (!hydrated) { void sync(); return; }
+		if (busy.current.has(item._id)) return;
+		busy.current.add(item._id);
+		try {
+			if (id) {
+				await request("/library/" + item._id, ids.has(item._id) ? "DELETE" : "PUT");
+				await sync();
+			} else {
+				setFavorites(prev => prev.some(t => t._id === item._id) ? prev.filter(t => t._id !== item._id) : [item, ...prev]);
+			}
+		} catch { Alert.alert("Could not save this change"); }
+		finally { busy.current.delete(item._id); }
+	}, [id, request, hydrated, ids, sync]);
 	const start = useCallback(
 		(items: Song[], i: number) => {
 			if (!items[i]) return;
@@ -170,27 +203,36 @@ function Library() {
 	}, [player, start, index, queue]);
 	return (
 		<SafeAreaView style={s.screen}>
+			<KeyboardAvoidingView style={s.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
 			<View style={s.horizontal}>
 				<Ionicons name="pulse" size={32} color={green} />
-				<Text style={s.brand}>Soundlane</Text>
+				<Text style={[s.brand, s.flex]}>Soundlane</Text>
+				{canSignIn && <Pressable accessibilityRole="button" disabled={!account.isLoaded} style={s.tab} onPress={account.toggleSession}>
+					<Text style={s.active}>{id ? "Sign out" : "Sign in"}</Text>
+				</Pressable>}
 			</View>
 			<View style={s.tabs}>
 				{["Discover", "Liked tracks"].map((item, i) => (
 					<Pressable
 						key={item}
 						accessibilityRole="tab"
-						accessibilityState={{ selected: likedOnly === !!i }}
+						accessibilityState={{ selected: !chat && likedOnly === !!i }}
 						onPress={() => {
 							setPage(1);
 							setQuery("");
+							setChat(false);
 							setLikedOnly(!!i);
 						}}
 						style={s.tab}
 					>
-						<Text style={[s.title, likedOnly === !!i && s.active]}>{item}</Text>
+						<Text style={[s.title, !chat && likedOnly === !!i && s.active]}>{item}</Text>
 					</Pressable>
 				))}
+				{id && <Pressable accessibilityRole="tab" accessibilityState={{selected:chat}} style={s.tab} onPress={()=>setChat(true)}>
+					<Text style={[s.title, chat && s.active]}>Chat</Text>
+				</Pressable>}
 			</View>
+			{chat ? <Inbox account={account} /> : <>
 			<TextInput
 				placeholder="Search tracks or artists"
 				accessibilityLabel="Search tracks or artists"
@@ -204,7 +246,8 @@ function Library() {
 					setPage(1);
 				}}
 			/>
-			{storageError && <Text style={s.sub}>Device storage unavailable. Changes may only last this session.</Text>}
+			{id && storageError && <Pressable onPress={sync}><Text style={s.active}>Library sync interrupted. Tap to retry.</Text></Pressable>}
+			{!id && storageError && <Text style={s.sub}>Device storage unavailable. Changes may only last this session.</Text>}
 			{!likedOnly && failed && (
 				<Pressable style={s.tab} onPress={() => setRetry((n) => n + 1)}>
 					<Text style={s.active}>Can’t reach the catalog. Tap to retry.</Text>
@@ -223,7 +266,7 @@ function Library() {
 						<ActivityIndicator color={green} />
 					) : (
 						<Text style={s.sub}>
-							{likedOnly && !query ? "Tap a heart to save tracks on this device." : "No matching tracks."}
+							{likedOnly && !query ? "Tap a heart to save tracks." : "No matching tracks."}
 						</Text>
 					)
 				}
@@ -235,6 +278,7 @@ function Library() {
 					) : undefined
 				}
 			/>
+			</>}
 			{playerError && <Text style={s.sub}>Audio unavailable. Try another track.</Text>}
 			{song && (
 				<View style={s.player}>
@@ -278,13 +322,20 @@ function Library() {
 					</View>
 				</View>
 			)}
+			</KeyboardAvoidingView>
 		</SafeAreaView>
 	);
+}
+function AccountLibrary() {
+	const { userId } = useAuth();
+	return <Library key={userId ?? "guest"} />;
 }
 export default function App() {
 	return (
 		<SafeAreaProvider>
-			<Library />
+			<ClerkProvider publishableKey={clerkKey} tokenCache={tokenCache}>
+				<AccountLibrary />
+			</ClerkProvider>
 		</SafeAreaProvider>
 	);
 }
@@ -294,7 +345,7 @@ const s = StyleSheet.create({
 	horizontal: { flexDirection: "row", alignItems: "center", gap: 10 },
 	brand: { color: "white", fontSize: 26, fontWeight: "800", letterSpacing: -1 },
 	tabs: { flexDirection: "row", marginVertical: 12, gap: 10 },
-	tab: { padding: 12, alignItems: "center", borderRadius: 12, backgroundColor: "#202024" },
+	tab: { padding: 10, alignItems: "center", borderRadius: 12, backgroundColor: "#202024" },
 	title: { color: "white", fontWeight: "700", fontSize: 16 },
 	sub: { color: "#acacb5", fontSize: 13, marginTop: 4 },
 	active: { color: green },

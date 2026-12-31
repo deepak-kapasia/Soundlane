@@ -12,7 +12,17 @@ A music discovery app for web, Android and iOS. Search by track or artist, save 
 
 GitHub Pages serves the React player, artwork and audio. The [Express API on Render](https://soundlane-api.onrender.com/) reads the catalog from MongoDB Atlas. Try the [database health check](https://soundlane-api.onrender.com/api/health), [albums](https://soundlane-api.onrender.com/api/albums) or [artist search](https://soundlane-api.onrender.com/api/songs/search?q=cedar).
 
-If the API is unreachable or takes longer than two seconds, the player uses the exported SQLite catalog. After a connection failure it tries Render again on a new request after 15 seconds. Likes stay on the device. The public service does not expose sign-in, library sync, messaging or uploads.
+If the API is unreachable or takes longer than two seconds, the player uses the exported SQLite catalog. After a connection failure it tries Render again on a new request after 15 seconds. Guest likes stay on the device. Account data and messages always use authenticated endpoints.
+
+## Accounts and chat
+
+The public preview uses a separate Clerk development instance with Google and email sign-in. It is intended for testing. Use **Sign in** to connect a personal library, or keep listening as a guest.
+
+1. Sign in on two devices with the same account. Tap a heart on either device. Both libraries refresh using a private Socket.IO room. In the web player, **Liked tracks** also offers to move any guest likes on this browser to your account.
+2. To try chat, use two different accounts. Each account receives a listener alias. Open **Chat**, find the other listener by alias and send a direct message. Online status is visible to signed-in listeners. The web player only shares your current track when you enable that option under **Friends**.
+3. Reload the chat and reopen the conversation. The server retrieves the latest 100 messages between those two users. Messages are stored in MongoDB and are not end-to-end encrypted.
+
+The API verifies Clerk session signatures using the issuer's public signing keys. The preview directory uses generated aliases and does not copy email addresses, names or account photos. The public deployment leaves admin uploads disabled.
 
 Each successful check on `main` publishes the tested build. Run `npm run build:pages` after setup to create it locally. Run `npm run preview --prefix frontend -- --mode pages` and open the printed URL ending in `/Spotify-clone/`.
 
@@ -20,9 +30,9 @@ Each successful check on `main` publishes the tested build. Run `npm run build:p
 
 The service runs the [backend-only release](https://github.com/deepak-kapasia/Spotify-clone/tree/render-api) with Node 22, `npm ci --omit=dev --no-audit` and `npm start`. The health check at `/api/health` pings MongoDB. To release a tested backend commit, run `sh scripts/publish-api.sh` from that commit. The script pushes only the runtime source and package manifests to `render-api`. Render deploys that branch automatically.
 
-- Set `CATALOG_ONLY=true`, `NODE_ENV=production`, `CLIENT_URL=https://deepak-kapasia.github.io` and `PREVIEW_BASE_URL=https://deepak-kapasia.github.io/Spotify-clone/` on Render.
+- Set `CATALOG_ONLY=false`, `PREVIEW_API=true`, `CLERK_ISSUER` to the Clerk Frontend API origin, `NODE_ENV=production`, `CLIENT_URL=https://deepak-kapasia.github.io` and `PREVIEW_BASE_URL=https://deepak-kapasia.github.io/Spotify-clone/` on Render.
 - Store `MONGODB_URI` only in the server environment. Use a database user scoped to `soundlane_demo` and limit the Atlas access list to the service's outbound ranges. Catalog startup inserts missing previews by stable ID and preserves existing records.
-- The Pages workflow sets the public `VITE_CATALOG_URL` to `https://soundlane-api.onrender.com/api`. Local Pages builds without that variable use just the bundled catalog.
+- The Pages build uses the public `VITE_CLERK_PUBLISHABLE_KEY`. The workflow sets `VITE_CATALOG_URL` to `https://soundlane-api.onrender.com/api`. Local Pages builds without that variable use just the bundled catalog.
 
 ## Try it locally
 
@@ -44,7 +54,7 @@ Open [the local player](http://127.0.0.1:4176). The Express server serves the co
 
 ## React Native with Expo
 
-The [native client](mobile/App.tsx) uses a virtualized FlatList, Expo Audio and device-local AsyncStorage. It shares the REST catalog with the browser and supports search, pagination, likes, and previous, next and automatic track changes. Account sync, messages and admin tools are web features.
+The [native client](mobile/App.tsx) uses a virtualized FlatList, Expo Audio and device-local AsyncStorage. It shares the REST catalog with the browser and supports search, pagination, likes, and previous, next and automatic track changes. Clerk hosted authentication and Expo SecureStore handle native sessions. Signed-in users share their likes and direct messages with the web player. Use `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` to pair a custom backend with your own Clerk app.
 
 Run `npm start --prefix mobile` to use the hosted API. To use your local catalog instead, connect both devices to a trusted Wi-Fi network. Start the **guest** server on your computer with `HOST=0.0.0.0 npm run demo`. In a second terminal, replace the example address below with the computer's LAN address or an HTTPS preview server. Use an Expo SDK 58 compatible client.
 
@@ -54,11 +64,11 @@ EXPO_PUBLIC_SERVER_URL=http://192.168.1.10:4176 npm start --prefix mobile
 
 For local testing the iOS simulator can use `http://localhost:4176`. The Android emulator can use `http://10.0.2.2:4176`. If the device blocks plain HTTP, use HTTPS.
 
-## Connected web mode
+## Local web mode with an independent database
 
-This mode needs a dedicated MongoDB database and a Clerk application. Copy [backend/.env.sample](backend/.env.sample) to `backend/.env` and [frontend/.env.sample](frontend/.env.sample) to `frontend/.env`. Configure Google sign-in in Clerk and allow the app's local redirect URLs.
+This mode needs a dedicated MongoDB database and a Clerk application. Copy [backend/.env.sample](backend/.env.sample) to `backend/.env` and [frontend/.env.sample](frontend/.env.sample) to `frontend/.env`. Configure the matching web origin in Clerk. The example server uses a dedicated database without the preview seed.
 
-- Set `CLIENT_URL` to the exact web origin and `CLERK_ISSUER` to the issuer of the application's Clerk session tokens. Set the Clerk secret and publishable keys on the server. Only the publishable key belongs in the web build.
+- Set `CLIENT_URL` to the exact web origin and `CLERK_ISSUER` to the issuer of the application's Clerk session tokens. Only the publishable key belongs in the web build. Server-side Clerk credentials are needed only for the optional admin checks.
 - Set `MONGODB_URI` to the dedicated database. Connected mode reads its own songs and albums. The preview leaves that database untouched.
 - To upload tracks, configure Cloudinary and set `ADMIN_EMAIL` to the verified primary email of the admin. Use audio and artwork you have permission to publish.
 
@@ -74,7 +84,7 @@ Run `npm run dev --prefix backend` and `npm run dev --prefix frontend` in separa
 | [MongoDB](backend/src/models/song.model.js) | The connected catalog uses compound indexes for recent and album views. Literal substring search can scan the catalog. A larger collection would benefit from a dedicated search index. |
 | [Library](backend/src/routes/library.route.js) | Signed-in listeners can list likes and use PUT or DELETE on `/api/library/:id`. An upsert and a unique owner/track index prevent duplicate likes across retries. |
 | [Sessions](backend/src/middleware/auth.middleware.js) | The server checks the JWT signature, issuer, expiry, session and authorized origin. The browser requests a current Clerk token for each API call and socket handshake. |
-| [Chat](backend/src/lib/socket.js) | Each verified listener has a private Socket.IO room. The server assigns the sender ID, validates the recipient and saves messages. Presence lasts until the last tab leaves. Presence state is local to one server process. |
+| [Chat](backend/src/lib/socket.js) | Each verified listener has a private Socket.IO room. The server assigns the sender ID, validates the recipient and saves messages. Presence lasts until the last tab leaves. Sockets renew their Clerk session on reconnect and refresh the active conversation. Presence state is local to one server process. |
 
 ## Tests and container
 

@@ -9,9 +9,26 @@
 			"supportsTablet": true,
 			"infoPlist": {
 				"NSLocalNetworkUsageDescription": "Connect to your Soundlane preview server on this network."
-			}
+			},
+			"bundleIdentifier": "com.deepakkapasia.soundlane"
 		},
-		"android": { "permissions": [], "blockedPermissions": ["android.permission.RECORD_AUDIO"] },
-		"plugins": [["expo-audio", { "microphonePermission": false }]]
+		"android": {
+			"permissions": [],
+			"blockedPermissions": [
+				"android.permission.RECORD_AUDIO"
+			],
+			"package": "com.deepakkapasia.soundlane"
+		},
+		"plugins": [
+			[
+				"expo-audio",
+				{
+					"microphonePermission": false
+				}
+			],
+			"expo-secure-store",
+			"@clerk/expo"
+		],
+		"scheme": "com.deepakkapasia.soundlane"
 	}
 }

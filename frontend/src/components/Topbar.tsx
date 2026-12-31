@@ -1,4 +1,4 @@
-import { SignedOut, SignInButton, UserButton } from "@clerk/clerk-react";
+import { Show, SignInButton, UserButton } from "@clerk/react";
 import { Headphones } from "lucide-react";
 import { Link } from "react-router-dom";
 import { clerkKey } from "@/lib/config";
@@ -11,11 +11,11 @@ export default function Topbar() {
 			{isAdmin && <Link to="/admin">Manage</Link>}
 			{clerkKey ? (
 				<>
-					<SignedOut>
+					<Show when="signed-out">
 						<SignInButton mode="modal">
 							<button className="signin" title="Sync liked tracks and chat with listeners">Sign in</button>
 						</SignInButton>
-					</SignedOut>
+					</Show>
 					<UserButton />
 				</>
 			) : (

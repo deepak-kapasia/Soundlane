@@ -3,7 +3,7 @@ import { isPages, socketOrigin } from "@/lib/config";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatStore } from "@/stores/useChatStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "@clerk/react";
 import { useEffect, useRef, useState } from "react";
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {

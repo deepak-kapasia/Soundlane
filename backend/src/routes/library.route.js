@@ -1,5 +1,6 @@
 import { Router } from "express";
 import mongoose from "mongoose";
+import { listenerRoom } from "../lib/socket.js";
 import { Song } from "../models/song.model.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
 
@@ -33,7 +34,8 @@ router.put("/:id", async (req, res, next) => {
 	const entry = { owner: req.auth.userId, song: req.params.id };
 	try {
 		if (!(await Song.exists({ _id: entry.song }))) return res.sendStatus(404);
-		await Like.updateOne(entry, { $setOnInsert: entry }, { upsert: true });
+		const result = await Like.updateOne(entry, { $setOnInsert: entry }, { upsert: true });
+		if (result.upsertedCount) req.app.locals.io?.to(listenerRoom(entry.owner)).emit("library_changed");
 		res.sendStatus(204);
 	} catch (err) {
 		if (err.code === 11000) return res.sendStatus(204);
@@ -42,7 +44,8 @@ router.put("/:id", async (req, res, next) => {
 });
 router.delete("/:id", async (req, res, next) => {
 	try {
-		await Like.deleteOne({ owner: req.auth.userId, song: req.params.id });
+		const result = await Like.deleteOne({ owner: req.auth.userId, song: req.params.id });
+		if (result.deletedCount) req.app.locals.io?.to(listenerRoom(req.auth.userId)).emit("library_changed");
 		res.sendStatus(204);
 	} catch (err) {
 		next(err);

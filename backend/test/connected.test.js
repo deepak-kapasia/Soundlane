@@ -14,13 +14,14 @@ import { User } from "../src/models/user.model.js";
 import { Message } from "../src/models/message.model.js";
 import library, { Like } from "../src/routes/library.route.js";
 import songs from "../src/routes/song.route.js";
+import users from "../src/routes/user.route.js";
 import auth from "../src/routes/auth.route.js";
 import { initializeSocket } from "../src/lib/socket.js";
 import { sessionVerifier } from "../src/middleware/auth.middleware.js";
 
 const origin = "https://player.example",
 	issuer = "https://accounts.example";
-let mongo, server, sockets, url, alice, bob, bad, track;
+let mongo, server, sockets, url, alice, bob, bad, charlie, track;
 before(async () => {
 	const systemBinary = ["/opt/homebrew/bin/mongod", "/usr/bin/mongod", "/usr/local/bin/mongod"].find((p) =>
 		existsSync(p),
@@ -47,6 +48,7 @@ before(async () => {
 			.setNotBefore("0s")
 			.sign(privateKey);
 	[alice, bob, bad] = await Promise.all([sign("alice"), sign("bob"), sign("alice", "https://other.example")]);
+	charlie = await sign("charlie");
 	const app = express();
 	const verifySession = sessionVerifier({ issuer, origin, keys });
 	app.locals.verifySession = verifySession;
@@ -54,8 +56,9 @@ before(async () => {
 	app.use("/library", library);
 	app.use("/songs", songs);
 	app.use("/auth", auth);
+	app.use("/users", users);
 	server = createServer(app);
-	sockets = initializeSocket(server, { origin, verifySession });
+	app.locals.io = sockets = initializeSocket(server, { origin, verifySession });
 	server.listen(0, "127.0.0.1");
 	await once(server, "listening");
 	url = "http://127.0.0.1:" + server.address().port;
@@ -148,4 +151,37 @@ test("the Atlas catalog can be provisioned twice without duplicating tracks or o
 	const results = await (await request("/songs/search?album=" + album.id + "&q=cedar")).json();
 	assert.equal(results.total, 1);
 	assert.equal(results.items[0].title, "Slow Motion");
+});
+
+test("signed-in devices refresh likes privately and cannot read another listener’s conversations", { timeout: 10000 }, async (t) => {
+	const connect = async (token) => {
+		const client = io(url, { transports: ["websocket"], auth: { token }, forceNew: true });
+		t.after(() => client.disconnect());
+		await once(client, "users_online");
+		return client;
+	};
+	const a = await connect(alice);
+	const otherDevice = await connect(alice);
+	const b = await connect(bob);
+	let leaked = false;
+	b.on("library_changed", () => { leaked = true; });
+	const changed = once(otherDevice, "library_changed");
+	const path = "/library/" + track.id;
+	assert.equal((await request(path, alice, "PUT")).status, 204);
+	await changed;
+	assert.equal((await (await request("/library", alice)).json())[0]._id, track.id);
+	const removed = once(otherDevice, "library_changed");
+	await request(path, alice, "DELETE");
+	await removed;
+	assert.equal(leaked, false);
+	const [profile, repeat] = await Promise.all([1,2].map(async () => (await request("/auth/callback", charlie, "POST")).json()));
+	assert.equal(profile.fullName, repeat.fullName);
+	assert.match(profile.fullName, /^Listener [0-9A-F]{8}$/);
+	const message = { receiverId: "bob", content: "saved on both devices" };
+	assert.deepEqual(await a.timeout(2500).emitWithAck("send_message", message), { ok: true });
+	assert.equal((await (await request("/users/messages/alice", bob)).json()).at(-1).content, message.content);
+	assert.deepEqual(await (await request("/users/messages/alice", charlie)).json(), []);
+	assert.equal((await request("/users/messages/alice")).status, 401);
+	const wrong = await fetch(url+"/library", {headers: { Origin:"https://wrong.example", Authorization:"Bearer "+alice }});
+	assert.equal(wrong.status,401);
 });

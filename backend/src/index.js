@@ -19,6 +19,7 @@ import libraryRoutes, { Like } from "./routes/library.route.js";
 const app = express();
 const origin = process.env.CLIENT_URL || "http://localhost:3000";
 const catalogOnly = process.env.CATALOG_ONLY === "true";
+const previewApi = catalogOnly || process.env.PREVIEW_API === "true";
 const server = createServer(app);
 app.disable("x-powered-by");
 app.use(cors({ origin }));
@@ -32,25 +33,26 @@ app.get("/api/health", async (_, res) => {
 		res.status(503).json({ status: "unavailable" });
 	}
 });
-if (catalogOnly) {
+if (previewApi) {
 	app.get("/", (_, res) => res.json({
 		service: "Soundlane API", health: "/api/health", albums: "/api/albums", tracks: "/api/songs/search",
 	}));
-} else {
+}
+if (!catalogOnly) {
 	const verifySession = sessionVerifier({ origin, issuer: process.env.CLERK_ISSUER });
 	app.locals.verifySession = verifySession;
-	initializeSocket(server, { verifySession, origin });
+	app.locals.io = initializeSocket(server, { verifySession, origin });
 	app.use("/api/users", userRoutes);
-	app.use("/api/admin", adminRoutes);
+	if (!previewApi) app.use("/api/admin", adminRoutes);
 	app.use("/api/auth", authRoutes);
-	app.use("/api/stats", statRoutes);
+	if (!previewApi) app.use("/api/stats", statRoutes);
 	app.use("/api/library", libraryRoutes);
 }
 app.use("/api/songs", songRoutes);
 app.use("/api/albums", albumRoutes);
 app.use("/api", (_, res) => res.status(404).json({ message: "Unknown endpoint" }));
 
-if (!catalogOnly && process.env.NODE_ENV === "production") {
+if (!previewApi && process.env.NODE_ENV === "production") {
 	const dist = new URL("../../frontend/dist/", import.meta.url);
 	app.use(express.static(fileURLToPath(dist)));
 	app.get("*", (_, res) => res.sendFile(fileURLToPath(new URL("index.html", dist))));
@@ -64,11 +66,10 @@ app.use((err, req, res, next) => {
 });
 
 await connectDB();
-if (catalogOnly) {
+if (previewApi) {
 	if (mongoose.connection.name !== "soundlane_demo") throw new Error("Use soundlane_demo for the preview catalog");
 	await ensurePreviewCatalog(process.env.PREVIEW_BASE_URL);
-} else {
-	await Like.init();
 }
+if (!catalogOnly) await Like.init();
 const port = Number(process.env.PORT || 5000);
 server.listen(port, () => console.log("Server listening on port", port));

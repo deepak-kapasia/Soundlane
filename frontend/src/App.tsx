@@ -6,7 +6,7 @@ import { AuthenticateWithRedirectCallback } from "@clerk/clerk-react";
 import MainLayout from "./layout/MainLayout";
 import { Toaster } from "react-hot-toast";
 import NotFoundPage from "./pages/404/NotFoundPage";
-import { clerkKey } from "@/lib/config";
+import { clerkKey, isPages } from "@/lib/config";
 import { useAuthStore } from "./stores/useAuthStore";
 
 const Admin = lazy(() => import("./pages/admin/AdminPage"));
@@ -17,7 +17,7 @@ export default function App() {
 		<>
 			<Suspense fallback={<div className="notice">Loading…</div>}>
 				<Routes>
-					{clerkKey && (
+					{clerkKey && !isPages && (
 						<>
 							<Route
 								path="/sso-callback"

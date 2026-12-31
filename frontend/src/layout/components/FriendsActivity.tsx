@@ -6,7 +6,7 @@ import { HeadphonesIcon, Music, Users } from "lucide-react";
 import { useEffect } from "react";
 
 const FriendsActivity = () => {
-	const { users, fetchUsers, onlineUsers, userActivities } = useChatStore();
+	const { users, fetchUsers, onlineUsers, userActivities, sharing } = useChatStore();
 	const { user } = useUser();
 
 	useEffect(() => {
@@ -22,6 +22,10 @@ const FriendsActivity = () => {
 				</div>
 			</div>
 
+			<label className="p-4 flex gap-2 text-sm">
+				<input type="checkbox" checked={sharing} onChange={e => useChatStore.setState({ sharing: e.target.checked })} />
+				Share my current track with other listeners
+			</label>
 			{!user && <LoginPrompt />}
 
 			<ScrollArea className='flex-1'>
@@ -38,7 +42,7 @@ const FriendsActivity = () => {
 								<div className='flex items-start gap-3'>
 									<div className='relative'>
 										<Avatar className='size-10 border border-zinc-800'>
-											<AvatarImage src={user.imageUrl} alt={user.fullName} />
+											<AvatarImage src={user.imageUrl === "/mark.svg" ? import.meta.env.BASE_URL + "mark.svg" : user.imageUrl} alt={user.fullName} />
 											<AvatarFallback>{user.fullName[0]}</AvatarFallback>
 										</Avatar>
 										<div

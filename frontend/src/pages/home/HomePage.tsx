@@ -102,7 +102,7 @@ function UpNext() {
 
 export default function HomePage({ view = "discover" }: Props) {
 	const { albumId } = useParams();
-	const { albums, liked, toggleLike, ready } = useCollection();
+	const { albums, liked, toggleLike, ready, failed: syncFailed, refresh, importing, localCount, saveGuestLikes } = useCollection();
 	const album = albums.find((a) => a._id === albumId);
 	const { queue, index, playing, start, toggle } = usePlayerStore();
 	const [q, setQ] = useState("");
@@ -176,7 +176,7 @@ export default function HomePage({ view = "discover" }: Props) {
 				? "Play queue"
 				: album?.title || (term ? "Search results" : "Explore tracks");
 	const spotlight = !term && isCatalog && !albumId && sort === "newest" ? tracks[0] : undefined;
-	const pending = isCatalog ? loading && page === 1 : view === "liked" && !ready;
+	const pending = isCatalog ? loading && page === 1 : view === "liked" && !ready && !syncFailed;
 	const change = (value: string) => {
 		setQ(value);
 		setPage(1);
@@ -244,6 +244,10 @@ export default function HomePage({ view = "discover" }: Props) {
 						</button>
 					)}
 				</div>
+				{syncFailed && <div className="notice" role="alert">Library sync interrupted. <button onClick={refresh}>Retry sync</button></div>}
+				{view === "liked" && localCount > 0 && <div className="notice">
+					<button disabled={!ready || importing} onClick={saveGuestLikes}>{importing ? "Saving…" : "Save device likes to account (" + localCount + ")"}</button>
+				</div>}
 				<div className="albumPills">
 					{isCatalog && (
 						<>
@@ -262,7 +266,7 @@ export default function HomePage({ view = "discover" }: Props) {
 					<div className="notice" role="status">
 						Finding tracks…
 					</div>
-				) : !failed && !tracks.length ? (
+				) : !failed && !tracks.length && !syncFailed ? (
 					<div className="notice" role="status">
 						{term
 							? "No matching tracks."

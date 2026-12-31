@@ -57,6 +57,8 @@ jobs:
           status=$(curl -fsS --range 0-31 -o /dev/null -w '%{http_code}' "$base/previews/1.mp3")
           test "$status" = 206
       - run: npm run build:pages
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: pk_test_aW52aXRpbmctaG9uZXliZWUtODMxMC5jbGVyay5hY2NvdW50cy5kZXYk
       - name: Test the Pages build on desktop and phone
         run: TEST_PAGES=1 npm run test:web
       - uses: actions/upload-pages-artifact@v5

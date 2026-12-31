@@ -1,3 +1,4 @@
+import axios from "axios";
 import type { Album, Song } from "@/types";
 import { axiosInstance } from "./axios";
 import { assetBase, isPages } from "./config";
@@ -26,14 +27,14 @@ async function catalogRequest<T>(path: string, signal: AbortSignal, params?: Que
 
 export async function getAlbums(signal: AbortSignal) {
 	const result = await catalogRequest<Album[]>("/albums", signal);
-	return result ?? (await axiosInstance.get<Album[]>("albums.json", { signal })).data;
+	return result ?? (await axios.get<Album[]>(assetBase + "albums.json", { signal })).data;
 }
 
 let snapshot: Song[] | undefined;
 export async function searchSongs(params: Query, signal: AbortSignal): Promise<TrackPage> {
 	const result = await catalogRequest<TrackPage>("/songs/search", signal, params);
 	if (result) return result;
-	snapshot ??= (await axiosInstance.get<Song[]>("songs.json", { signal })).data;
+	snapshot ??= (await axios.get<Song[]>(assetBase + "songs.json", { signal })).data;
 	const { q, album, page, limit, sort } = params;
 	const term = q.toLowerCase();
 	const matches = snapshot.filter((song) =>

@@ -182,7 +182,7 @@ body {
 .seek,
 .sort,
 .profile,
-.profile span,
+.profile .guest,
 .searchbar label,
 .kicker,
 .cta {
@@ -230,12 +230,12 @@ body {
 	font-size: 12px;
 }
 .profile,
-.profile span {
+.profile .guest {
 	gap: 9px;
 	color: #cccad1;
 	font-size: 13px;
 }
-.profile span svg {
+.profile .guest svg {
 	color: var(--lime);
 }
 .spotlight {
@@ -525,7 +525,7 @@ body {
 	.controls {
 		gap: 8px;
 	}
-	.profile span {
+	.profile .guest {
 		font-size: 11px;
 	}
 }
@@ -563,7 +563,7 @@ body {
 	.rail .albums,
 	.next,
 	.volume,
-	.profile span,
+	.profile .guest,
 	.searchbar kbd,
 	.track .trackNumber {
 		display: none;
@@ -590,7 +590,7 @@ body {
 	.searchbar input {
 		font-size: 16px;
 	}
-	.profile:has(> span) {
+	.profile:has(> .guest) {
 		display: none;
 	}
 	.spotlight {
@@ -691,3 +691,6 @@ body {
 		display: none;
 	}
 }
+
+.signin { background: var(--lime); color:#18220d; padding:10px 18px; border-radius:24px; font-weight:800; white-space:nowrap; }
+.signin:hover { background:#e2ffb1; }

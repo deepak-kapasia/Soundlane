@@ -1,100 +1,81 @@
+import { ArrowLeft, MessagesSquare, RefreshCw, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import Topbar from "@/components/Topbar";
 import { useChatStore } from "@/stores/useChatStore";
-import { useUser } from "@clerk/clerk-react";
-import { useEffect } from "react";
-import UsersList from "./components/UsersList";
-import ChatHeader from "./components/ChatHeader";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
-import MessageInput from "./components/MessageInput";
+import { useAuthStore } from "@/stores/useAuthStore";
+import "./chat.css";
 
-const formatTime = (date: string) => {
-	return new Date(date).toLocaleTimeString("en-US", {
-		hour: "2-digit",
-		minute: "2-digit",
-		hour12: true,
-	});
-};
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
-const ChatPage = () => {
-	const { user } = useUser();
-	const { messages, selectedUser, fetchUsers, fetchMessages } = useChatStore();
+function Composer({ peer }: { peer: string }) {
+	const [draft, setDraft] = useState("");
+	const [pending, setPending] = useState(false);
+	const connected = useChatStore((s) => s.connected);
+	const send = useChatStore((s) => s.sendMessage);
+	const input = useRef<HTMLInputElement>(null);
+	return <form className="compose" onSubmit={async e => {
+		e.preventDefault();
+		if (!draft.trim() || pending || !connected) return;
+		setPending(true);
+		const sent = await send(peer, draft.trim());
+		if (sent) setDraft(value => value === draft ? "" : value);
+		setPending(false);
+		input.current?.focus();
+	}}>
+		<input ref={input} aria-label="Message" value={draft} placeholder={connected ? "Write a message" : "Reconnecting…"}
+			onChange={e => setDraft(e.target.value)} maxLength={2000} />
+		<button aria-label="Send message" disabled={!draft.trim() || pending || !connected}><Send size={18}/></button>
+	</form>;
+}
 
+export default function ChatPage() {
+	const { users, selectedUser: peer, messages, connected, profile, isLoading, unread,
+		setSelectedUser, fetchUsers, onlineUsers } = useChatStore();
+	const self = useAuthStore(s => s.userId);
+	const [filter, setFilter] = useState("");
+	const timeline = useRef<HTMLDivElement>(null);
 	useEffect(() => {
-		if (user) fetchUsers();
-	}, [fetchUsers, user]);
-
+		void fetchUsers();
+		return () => setSelectedUser(null);
+	}, [fetchUsers, setSelectedUser]);
 	useEffect(() => {
-		if (selectedUser) fetchMessages(selectedUser.clerkId);
-	}, [selectedUser, fetchMessages]);
-
-
-	return (
-		<main className='h-full rounded-lg bg-gradient-to-b from-zinc-800 to-zinc-900 overflow-hidden'>
+		const box = timeline.current;
+		if (box) box.scrollTop = box.scrollHeight;
+	}, [messages]);
+	const contacts = users.filter(u => u.fullName.toLowerCase().includes(filter.trim().toLowerCase()))
+		.sort((a,b) => Number(onlineUsers.has(b.clerkId)) - Number(onlineUsers.has(a.clerkId)));
+	return <main className={"chatPage" + (peer ? " chatting" : "")}>
+		<header className="chatBar">
+			<div><h1>Chat</h1><small>{profile ? "You’re " + profile.fullName : "Connecting…"} · {connected ? "Online" : "Reconnecting"}</small></div>
 			<Topbar />
-
-			<div className='grid lg:grid-cols-[300px_1fr] grid-cols-[80px_1fr] h-[calc(100vh-180px)]'>
-				<UsersList />
-
-				{/* chat message */}
-				<div className='flex flex-col h-full'>
-					{selectedUser ? (
-						<>
-							<ChatHeader />
-
-							{/* Messages */}
-							<ScrollArea className='h-[calc(100vh-340px)]'>
-								<div className='p-4 space-y-4'>
-									{messages.map((message) => (
-										<div
-											key={message._id}
-											className={`flex items-start gap-3 ${
-												message.senderId === user?.id ? "flex-row-reverse" : ""
-											}`}
-										>
-											<Avatar className='size-8'>
-												<AvatarImage
-													src={
-														message.senderId === user?.id
-															? user.imageUrl
-															: selectedUser.imageUrl
-													}
-												/>
-											</Avatar>
-
-											<div
-												className={`rounded-lg p-3 max-w-[70%]
-													${message.senderId === user?.id ? "bg-green-500" : "bg-zinc-800"}
-												`}
-											>
-												<p className='text-sm'>{message.content}</p>
-												<span className='text-xs text-zinc-300 mt-1 block'>
-													{formatTime(message.createdAt)}
-												</span>
-											</div>
-										</div>
-									))}
-								</div>
-							</ScrollArea>
-
-							<MessageInput />
-						</>
-					) : (
-						<NoConversationPlaceholder />
-					)}
+		</header>
+		<div className="chatFrame">
+			<aside className="contacts">
+				<div className="filterLine">
+					<input placeholder="Find a listener" aria-label="Find a listener" value={filter} onChange={e => setFilter(e.target.value)} />
+					<button onClick={fetchUsers} aria-label="Refresh listeners"><RefreshCw size={16}/></button>
 				</div>
-			</div>
-		</main>
-	);
-};
-export default ChatPage;
-
-const NoConversationPlaceholder = () => (
-	<div className='flex flex-col items-center justify-center h-full space-y-6'>
-		<img src='/mark.svg' alt='Soundlane' className='size-16 animate-bounce' />
-		<div className='text-center'>
-			<h3 className='text-zinc-300 text-lg font-medium mb-1'>No conversation selected</h3>
-			<p className='text-zinc-500 text-sm'>Choose a friend to start chatting</p>
+				{!contacts.length && <p className="notice">{isLoading ? "Loading…" : filter ? "No listeners match." : "Other listeners will appear here when they sign in."}</p>}
+				{contacts.map(u => <button key={u.clerkId} className="contact" aria-label={u.fullName}
+					aria-pressed={peer?.clerkId === u.clerkId} onClick={() => { if (u.clerkId !== peer?.clerkId) setSelectedUser(u); }}>
+					<span className="monogram">{u.fullName.slice(-2)}</span>
+					<div><b>{u.fullName}</b><small className={onlineUsers.has(u.clerkId) ? "available" : ""}>
+						{onlineUsers.has(u.clerkId) ? "Online" : "Offline"}</small></div>
+					{unread.has(u.clerkId) && <i aria-label="New message" />}
+				</button>)}
+			</aside>
+			{peer ? <section className="thread">
+				<header><button aria-label="All listeners" onClick={() => setSelectedUser(null)}><ArrowLeft size={18}/></button>
+					<div><b>{peer.fullName}</b><small>{onlineUsers.has(peer.clerkId) ? "Online" : "Offline"}</small></div></header>
+				<div ref={timeline} className="timeline" role="log" aria-label="Conversation">
+					{!messages.length && <p className="notice">Start a conversation with {peer.fullName}.</p>}
+					{messages.map(m => <article key={m._id} className={m.senderId === self ? "mine" : ""}>
+						<p>{m.content}</p><time dateTime={m.createdAt}>{clock.format(new Date(m.createdAt))}</time>
+					</article>)}
+				</div>
+				<Composer key={peer.clerkId} peer={peer.clerkId}/>
+			</section> : <section className="chatEmpty"><MessagesSquare size={38}/>
+				<h2>Direct messages</h2><p>Choose a listener to chat. Share your listener name with a friend so they can find you.</p></section>}
 		</div>
-	</div>
-);
+	</main>;
+}

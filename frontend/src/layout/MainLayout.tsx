@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Compass, Heart, ListMusic, MessageCircle, Users } from "lucide-react";
 import { useState } from "react";
+import { useChatStore } from "@/stores/useChatStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { assetBase } from "@/lib/config";
 import { useLibrary } from "./library";
@@ -11,6 +12,7 @@ export default function MainLayout() {
 	const library = useLibrary();
 	const { pathname } = useLocation();
 	const userId = useAuthStore((s) => s.userId);
+	const unread = useChatStore(s => s.unread.size);
 	const [friends, setFriends] = useState(false);
 	return (
 		<div className="lane">
@@ -35,7 +37,7 @@ export default function MainLayout() {
 					{userId && (
 						<NavLink to="/chat">
 							<MessageCircle />
-							Chat
+							Chat {unread > 0 && <i aria-label="New message" className="newMessage" />}
 						</NavLink>
 					)}
 					{userId && (

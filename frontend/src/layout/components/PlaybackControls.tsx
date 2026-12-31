@@ -9,6 +9,7 @@ import { formatTime } from "@/lib/time";
 export function PlaybackControls() {
 	const { queue, index, playing, toggle, move, shuffle, repeat } = usePlayerStore();
 	const song = queue[index];
+	const sharing = useChatStore((s) => s.sharing);
 	const socket = useChatStore((s) => s.socket);
 	const audio = useRef<HTMLAudioElement>(null);
 	const [time, setTime] = useState(0);
@@ -21,7 +22,7 @@ export function PlaybackControls() {
 		const publish = () => {
 			if (socket.connected)
 				socket.emit("update_activity", {
-					activity: playing && song ? "Playing " + song.title + " by " + song.artist : "Idle",
+					activity: sharing && playing && song ? "Playing " + song.title + " by " + song.artist : "Idle",
 				});
 		};
 		publish();
@@ -29,7 +30,7 @@ export function PlaybackControls() {
 		return () => {
 			socket.off("connect", publish);
 		};
-	}, [song, playing, socket]);
+	}, [song, playing, socket, sharing]);
 
 	useEffect(() => {
 		setTime(0);

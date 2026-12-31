@@ -1,7 +1,6 @@
-import { SignedOut, UserButton } from "@clerk/clerk-react";
+import { SignedOut, SignInButton, UserButton } from "@clerk/clerk-react";
 import { Headphones } from "lucide-react";
 import { Link } from "react-router-dom";
-import SignInOAuthButtons from "./SignInOAuthButtons";
 import { clerkKey } from "@/lib/config";
 import { useAuthStore } from "@/stores/useAuthStore";
 
@@ -13,12 +12,14 @@ export default function Topbar() {
 			{clerkKey ? (
 				<>
 					<SignedOut>
-						<SignInOAuthButtons />
+						<SignInButton mode="modal">
+							<button className="signin" title="Sync liked tracks and chat with listeners">Sign in</button>
+						</SignInButton>
 					</SignedOut>
 					<UserButton />
 				</>
 			) : (
-				<span title="Favorites are saved on this device">
+				<span className="guest" title="Favorites are saved on this device">
 					<Headphones size={17} /> Guest listener
 				</span>
 			)}

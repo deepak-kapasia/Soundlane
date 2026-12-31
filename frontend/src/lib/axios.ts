@@ -1,3 +1,3 @@
 import axios from "axios";
-import { assetBase, isPages } from "./config";
-export const axiosInstance = axios.create({ baseURL: isPages ? assetBase : "/api", timeout: 15000 });
+import { apiBase } from "./config";
+export const axiosInstance = axios.create({ baseURL: apiBase, timeout: 60000 });

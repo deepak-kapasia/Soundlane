@@ -4,6 +4,7 @@ import { Album } from "../models/album.model.js";
 import { config } from "dotenv";
 
 config();
+if (process.env.CATALOG_ONLY === "true") throw new Error("Legacy seeds are disabled in catalog mode");
 
 const seedDatabase = async () => {
 	try {

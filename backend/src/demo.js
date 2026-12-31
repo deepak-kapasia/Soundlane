@@ -4,30 +4,12 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { searchRoute } from "./catalog.js";
 
-const tracks = [
-	["Afterglow", "Mira Vale", 15],
-	["Slow Motion", "Cedar Club", 14],
-	["Daybreak", "Mira Vale", 14],
-	["Coastline", "North Window", 15],
-	["Blue Hour", "June Atlas", 11],
-	["Corner Table", "Cedar Club", 15],
-	["In Rotation", "Nova Lane", 14],
-	["Last Light", "June Atlas", 14],
-];
-
-const key = (n) => String(n).padStart(24, "0");
-const artwork = (n) => "/art/" + n + ".png";
+import { previewCatalog } from "./preview.js";
 
 export function demoApp(root = fileURLToPath(new URL("../../frontend/dist", import.meta.url))) {
 	const app = express();
 	const db = new DatabaseSync(":memory:");
-	const albums = ["City Lights", "Quiet Hours"].map((title, i) => ({
-		_id: key(101 + i),
-		title,
-		artist: "Various artists",
-		releaseYear: 2026,
-		imageUrl: artwork(1 + 4 * i),
-	}));
+	const { songs, albums } = previewCatalog();
 	db.exec(`
 		CREATE TABLE tracks (
 			_id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL,
@@ -40,20 +22,10 @@ export function demoApp(root = fileURLToPath(new URL("../../frontend/dist", impo
 		BEGIN;
 	`);
 	const insert = db.prepare("INSERT INTO tracks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-	tracks.forEach(([title, artist, duration], i) => {
-		const time = new Date(Date.UTC(2026, 4, 20 - i)).toISOString();
-		insert.run(
-			key(i + 1),
-			title,
-			artist,
-			albums[Math.floor(i / 4)]._id,
-			duration,
-			artwork(i + 1),
-			"/previews/" + (i + 1) + ".mp3",
-			time,
-			time,
-		);
-	});
+	for (const song of songs) {
+		insert.run(song._id, song.title, song.artist, song.albumId, song.duration,
+			song.imageUrl, song.audioUrl, song.createdAt, song.updatedAt);
+	}
 	db.exec("COMMIT");
 	app.locals.close = () => db.close();
 	app.disable("x-powered-by");

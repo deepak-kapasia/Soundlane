@@ -126,3 +126,26 @@ test(
 		assert.deepEqual(await offline, ["alice"]);
 	},
 );
+
+test("the Atlas catalog can be provisioned twice without duplicating tracks or overwriting edits", async () => {
+	const { ensurePreviewCatalog } = await import("../src/seeds/preview.js");
+	const { Album } = await import("../src/models/album.model.js");
+	const base = "https://example.org/Spotify-clone/";
+	await assert.rejects(ensurePreviewCatalog("http://example.org/"));
+	const originalCount = await Song.countDocuments();
+	await ensurePreviewCatalog(base);
+	const first = await Song.findOne({ title: "Afterglow" });
+	assert.equal(first.audioUrl, base + "previews/1.mp3");
+	first.artist = "Edited artist";
+	await first.save();
+	await ensurePreviewCatalog(base);
+	assert.equal((await Song.findById(first.id)).artist, "Edited artist");
+	assert.equal(await Song.countDocuments(), originalCount + 8);
+	assert.equal(await Album.countDocuments(), 2);
+	const album = await Album.findById(first.albumId).populate("songs");
+	assert.equal(album.songs.length, 4);
+	assert.equal(album.songs[0].id, first.id);
+	const results = await (await request("/songs/search?album=" + album.id + "&q=cedar")).json();
+	assert.equal(results.total, 1);
+	assert.equal(results.items[0].title, "Slow Motion");
+});

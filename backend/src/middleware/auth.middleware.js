@@ -26,6 +26,7 @@ export function sessionVerifier({ issuer, origin, keys }) {
 
 export const protectRoute = async (req, res, next) => {
 	res.set("Cache-Control", "private, no-store");
+	if (!req.app.locals.verifySession) return res.status(401).json({ message: "Sign in required" });
 	try {
 		const token = req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
 		req.auth = await req.app.locals.verifySession(token);

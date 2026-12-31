@@ -1,158 +1,54 @@
 import { create } from "zustand";
-import { Song } from "@/types";
-import { useChatStore } from "./useChatStore";
+import type { Song } from "@/types";
 
-interface PlayerStore {
-	currentSong: Song | null;
-	isPlaying: boolean;
+interface Player {
 	queue: Song[];
-	currentIndex: number;
-
-	initializeQueue: (songs: Song[]) => void;
-	playAlbum: (songs: Song[], startIndex?: number) => void;
-	setCurrentSong: (song: Song | null) => void;
-	togglePlay: () => void;
-	playNext: () => void;
-	playPrevious: () => void;
+	index: number;
+	playing: boolean;
+	repeat: boolean;
+	start: (songs: Song[], index?: number, playing?: boolean) => void;
+	toggle: () => void;
+	move: (step: 1 | -1) => void;
+	shuffle: () => void;
+	playNext: (song: Song) => void;
 }
 
-export const usePlayerStore = create<PlayerStore>((set, get) => ({
-	currentSong: null,
-	isPlaying: false,
+export const usePlayerStore = create<Player>((set, get) => ({
 	queue: [],
-	currentIndex: -1,
-
-	initializeQueue: (songs: Song[]) => {
-		set({
-			queue: songs,
-			currentSong: get().currentSong || songs[0],
-			currentIndex: get().currentIndex === -1 ? 0 : get().currentIndex,
-		});
+	index: 0,
+	playing: false,
+	repeat: false,
+	start(queue, index = 0, playing = true) {
+		if (queue[index]) set({ queue, index, playing });
 	},
-
-	playAlbum: (songs: Song[], startIndex = 0) => {
-		if (songs.length === 0) return;
-
-		const song = songs[startIndex];
-
-		const socket = useChatStore.getState().socket;
-		if (socket.auth) {
-			socket.emit("update_activity", {
-				userId: socket.auth.userId,
-				activity: `Playing ${song.title} by ${song.artist}`,
-			});
+	toggle: () => set((s) => ({ playing: !!s.queue.length && !s.playing })),
+	move(step) {
+		const { queue, index, repeat } = get();
+		if (!queue.length) return;
+		const next = index + step;
+		if (!queue[next] && !repeat) {
+			if (step > 0) set({ playing: false });
+			return;
 		}
-		set({
-			queue: songs,
-			currentSong: song,
-			currentIndex: startIndex,
-			isPlaying: true,
-		});
+		set({ index: (next + queue.length) % queue.length, playing: true });
 	},
-
-	setCurrentSong: (song: Song | null) => {
-		if (!song) return;
-
-		const socket = useChatStore.getState().socket;
-		if (socket.auth) {
-			socket.emit("update_activity", {
-				userId: socket.auth.userId,
-				activity: `Playing ${song.title} by ${song.artist}`,
-			});
-		}
-
-		const songIndex = get().queue.findIndex((s) => s._id === song._id);
-		set({
-			currentSong: song,
-			isPlaying: true,
-			currentIndex: songIndex !== -1 ? songIndex : get().currentIndex,
-		});
+	playNext(song) {
+		const { queue, index } = get();
+		const current = queue[index];
+		if (current?._id === song._id) return;
+		const updated = queue.filter((s) => s._id !== song._id);
+		const at = current ? updated.indexOf(current) : 0;
+		updated.splice(current ? at + 1 : 0, 0, song);
+		set({ queue: updated, index: at });
 	},
-
-	togglePlay: () => {
-		const willStartPlaying = !get().isPlaying;
-
-		const currentSong = get().currentSong;
-		const socket = useChatStore.getState().socket;
-		if (socket.auth) {
-			socket.emit("update_activity", {
-				userId: socket.auth.userId,
-				activity:
-					willStartPlaying && currentSong ? `Playing ${currentSong.title} by ${currentSong.artist}` : "Idle",
-			});
+	shuffle() {
+		const { index, queue } = get();
+		if (queue.length < 2) return;
+		const rest = queue.filter((_, i) => i !== index);
+		for (let i = rest.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[rest[i], rest[j]] = [rest[j], rest[i]];
 		}
-
-		set({
-			isPlaying: willStartPlaying,
-		});
-	},
-
-	playNext: () => {
-		const { currentIndex, queue } = get();
-		const nextIndex = currentIndex + 1;
-
-		// if there is a next song to play, let's play it
-		if (nextIndex < queue.length) {
-			const nextSong = queue[nextIndex];
-
-			const socket = useChatStore.getState().socket;
-			if (socket.auth) {
-				socket.emit("update_activity", {
-					userId: socket.auth.userId,
-					activity: `Playing ${nextSong.title} by ${nextSong.artist}`,
-				});
-			}
-
-			set({
-				currentSong: nextSong,
-				currentIndex: nextIndex,
-				isPlaying: true,
-			});
-		} else {
-			// no next song
-			set({ isPlaying: false });
-
-			const socket = useChatStore.getState().socket;
-			if (socket.auth) {
-				socket.emit("update_activity", {
-					userId: socket.auth.userId,
-					activity: `Idle`,
-				});
-			}
-		}
-	},
-	playPrevious: () => {
-		const { currentIndex, queue } = get();
-		const prevIndex = currentIndex - 1;
-
-		// theres a prev song
-		if (prevIndex >= 0) {
-			const prevSong = queue[prevIndex];
-
-			const socket = useChatStore.getState().socket;
-			if (socket.auth) {
-				socket.emit("update_activity", {
-					userId: socket.auth.userId,
-					activity: `Playing ${prevSong.title} by ${prevSong.artist}`,
-				});
-			}
-
-			set({
-				currentSong: prevSong,
-				currentIndex: prevIndex,
-				isPlaying: true,
-			});
-		} else {
-			// no prev song
-			set({ isPlaying: false });
-
-			const socket = useChatStore.getState().socket;
-			if (socket.auth) {
-				socket.emit("update_activity", {
-					userId: socket.auth.userId,
-					activity: `Idle`,
-				});
-			}
-		}
+		set({ queue: [queue[index], ...rest], index: 0 });
 	},
 }));

@@ -1,24 +1,14 @@
+import { clerkClient } from "@clerk/express";
 import { User } from "../models/user.model.js";
 
 export const authCallback = async (req, res, next) => {
 	try {
-		const { id, firstName, lastName, imageUrl } = req.body;
-
-		// check if user already exists
-		const user = await User.findOne({ clerkId: id });
-
-		if (!user) {
-			// signup
-			await User.create({
-				clerkId: id,
-				fullName: `${firstName || ""} ${lastName || ""}`.trim(),
-				imageUrl,
-			});
-		}
-
-		res.status(200).json({ success: true });
+		const clerkId = req.auth.userId;
+		const { firstName, lastName, imageUrl, username } = await clerkClient.users.getUser(clerkId);
+		const fullName = [firstName, lastName].filter(Boolean).join(" ") || username || "Listener";
+		await User.updateOne({ clerkId }, { $set: { fullName, imageUrl } }, { upsert: true });
+		res.json({ success: true });
 	} catch (error) {
-		console.log("Error in auth callback", error);
 		next(error);
 	}
 };

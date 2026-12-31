@@ -1,0 +1,46 @@
+name: Soundlane checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:8
+        ports:
+          - 27017:27017
+    env:
+      TEST_MONGO_LOCAL: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/frontend/public/songs/
+            !/backend/tmp/
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+            mobile/package-lock.json
+      - run: npm run setup
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test:web
+      - run: npm run export --prefix mobile
+      - run: docker build --tag soundlane:preview .
+      - name: Check container startup
+        run: |
+          docker run -d --name preview -p 4177:4176 soundlane:preview
+          curl --fail --retry 10 --retry-connrefused http://127.0.0.1:4177/api/health

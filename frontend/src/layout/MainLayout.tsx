@@ -1,54 +1,72 @@
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { Outlet } from "react-router-dom";
-import LeftSidebar from "./components/LeftSidebar";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Compass, Heart, ListMusic, MessageCircle, Users } from "lucide-react";
+import { useState } from "react";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useLibrary } from "./library";
 import FriendsActivity from "./components/FriendsActivity";
-import AudioPlayer from "./components/AudioPlayer";
 import { PlaybackControls } from "./components/PlaybackControls";
-import { useEffect, useState } from "react";
 
-const MainLayout = () => {
-	const [isMobile, setIsMobile] = useState(false);
-
-	useEffect(() => {
-		const checkMobile = () => {
-			setIsMobile(window.innerWidth < 768);
-		};
-
-		checkMobile();
-		window.addEventListener("resize", checkMobile);
-		return () => window.removeEventListener("resize", checkMobile);
-	}, []);
-
+export default function MainLayout() {
+	const library = useLibrary();
+	const { pathname } = useLocation();
+	const userId = useAuthStore((s) => s.userId);
+	const [friends, setFriends] = useState(false);
 	return (
-		<div className='h-screen bg-black text-white flex flex-col'>
-			<ResizablePanelGroup direction='horizontal' className='flex-1 flex h-full overflow-hidden p-2'>
-				<AudioPlayer />
-				{/* left sidebar */}
-				<ResizablePanel defaultSize={20} minSize={isMobile ? 0 : 10} maxSize={30}>
-					<LeftSidebar />
-				</ResizablePanel>
-
-				<ResizableHandle className='w-2 bg-black rounded-lg transition-colors' />
-
-				{/* Main content */}
-				<ResizablePanel defaultSize={isMobile ? 80 : 60}>
-					<Outlet />
-				</ResizablePanel>
-
-				{!isMobile && (
-					<>
-						<ResizableHandle className='w-2 bg-black rounded-lg transition-colors' />
-
-						{/* right sidebar */}
-						<ResizablePanel defaultSize={20} minSize={0} maxSize={25} collapsedSize={0}>
-							<FriendsActivity />
-						</ResizablePanel>
-					</>
-				)}
-			</ResizablePanelGroup>
-
+		<div className="lane">
+			<aside className="rail">
+				<NavLink to="/" className="brand">
+					<img alt="" src="/mark.svg" />
+					Soundlane
+				</NavLink>
+				<nav aria-label="Music">
+					<NavLink to="/">
+						<Compass />
+						Discover
+					</NavLink>
+					<NavLink to="/liked">
+						<Heart />
+						Liked tracks <small>{library.liked.length}</small>
+					</NavLink>
+					<NavLink to="/queue">
+						<ListMusic />
+						Queue
+					</NavLink>
+					{userId && (
+						<NavLink to="/chat">
+							<MessageCircle />
+							Chat
+						</NavLink>
+					)}
+					{userId && (
+						<button aria-label="Friends" onClick={() => setFriends((v) => !v)}>
+							<Users />
+							Friends
+						</button>
+					)}
+				</nav>
+				<div className="albums">
+					<h2>Albums</h2>
+					{library.albums.map((album) => (
+						<NavLink to={"/albums/" + album._id} key={album._id}>
+							<img src={album.imageUrl} alt="" />
+							<span>
+								{album.title}
+								<small>{album.artist}</small>
+							</span>
+						</NavLink>
+					))}
+				</div>
+			</aside>
+			<section className="workspace" key={pathname}>
+				<Outlet context={library} />
+			</section>
+			{friends && userId && (
+				<aside className="friends">
+					<button onClick={() => setFriends(false)}>Close</button>
+					<FriendsActivity />
+				</aside>
+			)}
 			<PlaybackControls />
 		</div>
 	);
-};
-export default MainLayout;
+}

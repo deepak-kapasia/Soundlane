@@ -2,32 +2,25 @@ import { axiosInstance } from "@/lib/axios";
 import { create } from "zustand";
 
 interface AuthStore {
+	userId: string | null;
 	isAdmin: boolean;
 	isLoading: boolean;
-	error: string | null;
-
 	checkAdminStatus: () => Promise<void>;
 	reset: () => void;
 }
 
-export const useAuthStore = create<AuthStore>((set) => ({
+export const useAuthStore = create<AuthStore>((set, get) => ({
+	userId: null,
 	isAdmin: false,
 	isLoading: false,
-	error: null,
-
-	checkAdminStatus: async () => {
-		set({ isLoading: true, error: null });
-		try {
-			const response = await axiosInstance.get("/admin/check");
-			set({ isAdmin: response.data.admin });
-		} catch (error: any) {
-			set({ isAdmin: false, error: error.response.data.message });
-		} finally {
-			set({ isLoading: false });
-		}
+	async checkAdminStatus() {
+		const { userId } = get();
+		set({ isLoading: true });
+		const admin = await axiosInstance
+			.get("/admin/check")
+			.then((r) => r.data.admin === true)
+			.catch(() => false);
+		if (get().userId === userId) set({ isLoading: false, isAdmin: admin });
 	},
-
-	reset: () => {
-		set({ isAdmin: false, isLoading: false, error: null });
-	},
+	reset: () => set({ userId: null, isAdmin: false, isLoading: false }),
 }));

@@ -31,4 +31,7 @@ const songSchema = new mongoose.Schema(
 	{ timestamps: true }
 );
 
+songSchema.index({ createdAt: -1, _id: -1 });
+songSchema.index({ albumId: 1, createdAt: -1, _id: -1 });
+songSchema.index({ title: 1, _id: 1 });
 export const Song = mongoose.model("Song", songSchema);

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.expo/
+.env
+.env.*
+!.env.sample
+*.tsbuildinfo
+.DS_Store
+backend/tmp/
+playwright-report/
+test-results/

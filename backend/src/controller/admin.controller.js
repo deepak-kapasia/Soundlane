@@ -5,8 +5,11 @@ import cloudinary from "../lib/cloudinary.js";
 // helper function for cloudinary uploads
 const uploadToCloudinary = async (file) => {
 	try {
-		const result = await cloudinary.uploader.upload(file.tempFilePath, {
-			resource_type: "auto",
+		const result = await new Promise((resolve, reject) => {
+			const stream = cloudinary.uploader.upload_stream({ resource_type: "auto" }, (err, info) =>
+				err ? reject(err) : resolve(info),
+			);
+			stream.end(file.data);
 		});
 		return result.secure_url;
 	} catch (error) {
@@ -57,6 +60,7 @@ export const deleteSong = async (req, res, next) => {
 		const { id } = req.params;
 
 		const song = await Song.findById(id);
+		if (!song) return res.sendStatus(404);
 
 		// if song belongs to an album, update the album's songs array
 		if (song.albumId) {

@@ -12,7 +12,7 @@ const MessageInput = () => {
 
 	const handleSend = () => {
 		if (!selectedUser || !user || !newMessage) return;
-		sendMessage(selectedUser.clerkId, user.id, newMessage.trim());
+		sendMessage(selectedUser.clerkId, newMessage.trim());
 		setNewMessage("");
 	};
 
@@ -21,7 +21,7 @@ const MessageInput = () => {
 			<div className='flex gap-2'>
 				<Input
 					placeholder='Type a message'
-					value={newMessage}
+					maxLength={2000} value={newMessage}
 					onChange={(e) => setNewMessage(e.target.value)}
 					className='bg-zinc-800 border-none'
 					onKeyDown={(e) => e.key === "Enter" && handleSend()}

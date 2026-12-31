@@ -1,11 +1,10 @@
 import mongoose from "mongoose";
 
-export const connectDB = async () => {
+export async function connectDB() {
 	try {
-		const conn = await mongoose.connect(process.env.MONGODB_URI);
-		console.log(`Connected to MongoDB ${conn.connection.host}`);
+		await mongoose.connect(process.env.MONGODB_URI);
 	} catch (error) {
-		console.log("Failed to connect to MongoDB", error);
-		process.exit(1); // 1 is failure, 0 is success
+		console.error("Database connection failed", error.name);
+		process.exit(1);
 	}
-};
+}

@@ -1,135 +1,108 @@
 import { axiosInstance } from "@/lib/axios";
-import { Message, User } from "@/types";
+import type { Message, User } from "@/types";
 import { create } from "zustand";
-import { io } from "socket.io-client";
+import { io, Socket } from "socket.io-client";
+import toast from "react-hot-toast";
 
 interface ChatStore {
 	users: User[];
 	isLoading: boolean;
-	error: string | null;
-	socket: any;
-	isConnected: boolean;
+	socket: Socket | null;
 	onlineUsers: Set<string>;
 	userActivities: Map<string, string>;
 	messages: Message[];
 	selectedUser: User | null;
-
 	fetchUsers: () => Promise<void>;
-	initSocket: (userId: string) => void;
+	initSocket: (token: () => Promise<string | null>) => void;
 	disconnectSocket: () => void;
-	sendMessage: (receiverId: string, senderId: string, content: string) => void;
+	sendMessage: (receiverId: string, content: string) => void;
 	fetchMessages: (userId: string) => Promise<void>;
 	setSelectedUser: (user: User | null) => void;
 }
 
-const baseURL = import.meta.env.MODE === "development" ? "http://localhost:5000" : "/";
-
-const socket = io(baseURL, {
-	autoConnect: false, // only connect if user is authenticated
-	withCredentials: true,
+const empty = () => ({
+	users: [],
+	isLoading: false,
+	socket: null,
+	onlineUsers: new Set<string>(),
+	userActivities: new Map<string, string>(),
+	messages: [],
+	selectedUser: null,
 });
 
 export const useChatStore = create<ChatStore>((set, get) => ({
-	users: [],
-	isLoading: false,
-	error: null,
-	socket: socket,
-	isConnected: false,
-	onlineUsers: new Set(),
-	userActivities: new Map(),
-	messages: [],
-	selectedUser: null,
-
-	setSelectedUser: (user) => set({ selectedUser: user }),
-
-	fetchUsers: async () => {
-		set({ isLoading: true, error: null });
+	...empty(),
+	setSelectedUser: (selectedUser) => set({ selectedUser, messages: [] }),
+	async fetchUsers() {
+		const { socket } = get();
+		set({ isLoading: true });
 		try {
-			const response = await axiosInstance.get("/users");
-			set({ users: response.data });
-		} catch (error: any) {
-			set({ error: error.response.data.message });
+			const { data } = await axiosInstance.get<User[]>("/users");
+			if (socket === get().socket) set({ users: data });
+		} catch {
+			toast.error("Could not load listeners");
 		} finally {
-			set({ isLoading: false });
+			if (socket === get().socket) set({ isLoading: false });
 		}
 	},
-
-	initSocket: (userId) => {
-		if (!get().isConnected) {
-			socket.auth = { userId };
-			socket.connect();
-
-			socket.emit("user_connected", userId);
-
-			socket.on("users_online", (users: string[]) => {
-				set({ onlineUsers: new Set(users) });
-			});
-
-			socket.on("activities", (activities: [string, string][]) => {
-				set({ userActivities: new Map(activities) });
-			});
-
-			socket.on("user_connected", (userId: string) => {
-				set((state) => ({
-					onlineUsers: new Set([...state.onlineUsers, userId]),
-				}));
-			});
-
-			socket.on("user_disconnected", (userId: string) => {
-				set((state) => {
-					const newOnlineUsers = new Set(state.onlineUsers);
-					newOnlineUsers.delete(userId);
-					return { onlineUsers: newOnlineUsers };
-				});
-			});
-
-			socket.on("receive_message", (message: Message) => {
-				set((state) => ({
-					messages: [...state.messages, message],
-				}));
-			});
-
-			socket.on("message_sent", (message: Message) => {
-				set((state) => ({
-					messages: [...state.messages, message],
-				}));
-			});
-
-			socket.on("activity_updated", ({ userId, activity }) => {
-				set((state) => {
-					const newActivities = new Map(state.userActivities);
-					newActivities.set(userId, activity);
-					return { userActivities: newActivities };
-				});
-			});
-
-			set({ isConnected: true });
-		}
+	initSocket(getToken) {
+		const socket = io({
+			autoConnect: false,
+			forceNew: true,
+			auth: (done) => {
+				void getToken()
+					.then((token) => done({ token }))
+					.catch(() => done({}));
+			},
+		});
+		const append = (message: Message) => {
+			const { selectedUser, messages } = get();
+			if (!selectedUser || ![message.senderId, message.receiverId].includes(selectedUser.clerkId)) return;
+			if (!messages.some((m) => m._id === message._id)) set({ messages: [...messages, message] });
+		};
+		socket.on("users_online", (ids) => set({ onlineUsers: new Set(ids) }));
+		socket.on("activities", (items) => set({ userActivities: new Map(items) }));
+		socket.on("user_connected", (id) => set((s) => ({ onlineUsers: new Set(s.onlineUsers).add(id) })));
+		socket.on("user_disconnected", (id) => {
+			const onlineUsers = new Set(get().onlineUsers);
+			const userActivities = new Map(get().userActivities);
+			onlineUsers.delete(id);
+			userActivities.delete(id);
+			set({ onlineUsers, userActivities });
+		});
+		socket.on("activity_updated", ({ userId, activity }) =>
+			set((s) => ({ userActivities: new Map(s.userActivities).set(userId, activity) })),
+		);
+		socket.on("receive_message", append);
+		socket.on("message_sent", append);
+		socket.on("message_error", () => toast.error("Message could not be sent"));
+		socket.on("disconnect", (reason) => {
+			if (reason === "io server disconnect" && get().socket === socket) socket.connect();
+		});
+		set({ socket });
+		socket.connect();
 	},
-
-	disconnectSocket: () => {
-		if (get().isConnected) {
-			socket.disconnect();
-			set({ isConnected: false });
-		}
+	disconnectSocket() {
+		get().socket?.removeAllListeners().disconnect();
+		set(empty());
 	},
-
-	sendMessage: async (receiverId, senderId, content) => {
+	sendMessage(receiverId, content) {
 		const socket = get().socket;
-		if (!socket) return;
-
-		socket.emit("send_message", { receiverId, senderId, content });
+		if (!socket?.connected) {
+			toast.error("Chat is offline");
+			return;
+		}
+		socket.emit("send_message", { receiverId, content });
 	},
-
-	fetchMessages: async (userId: string) => {
-		set({ isLoading: true, error: null });
+	async fetchMessages(id) {
+		const { socket } = get();
 		try {
-			const response = await axiosInstance.get(`/users/messages/${userId}`);
-			set({ messages: response.data });
-		} catch (error: any) {
-			set({ error: error.response.data.message });
-		} finally {
-			set({ isLoading: false });
+			const { data } = await axiosInstance.get<Message[]>("/users/messages/" + encodeURIComponent(id));
+			if (get().socket !== socket || get().selectedUser?.clerkId !== id) return;
+			const all = new Map([...data, ...get().messages].map((m) => [m._id, m]));
+			set({ messages: [...all.values()] });
+		} catch {
+			toast.error("Could not load conversation");
 		}
 	},
 }));

@@ -1,3 +1,4 @@
+import { useMusicStore } from "@/stores/useMusicStore";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -61,6 +62,8 @@ const AddAlbumDialog = () => {
 			});
 			setImageFile(null);
 			setAlbumDialogOpen(false);
+			void useMusicStore.getState().fetchAlbums();
+			void useMusicStore.getState().fetchStats();
 			toast.success("Album created successfully");
 		} catch (error: any) {
 			toast.error("Failed to create album: " + error.message);

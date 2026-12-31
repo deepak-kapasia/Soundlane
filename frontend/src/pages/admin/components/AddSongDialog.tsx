@@ -80,6 +80,8 @@ const AddSongDialog = () => {
 				audio: null,
 				image: null,
 			});
+			void useMusicStore.getState().fetchSongs();
+			void useMusicStore.getState().fetchStats();
 			toast.success("Song added successfully");
 		} catch (error: any) {
 			toast.error("Failed to add song: " + error.message);

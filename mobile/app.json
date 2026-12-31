@@ -1,0 +1,17 @@
+{
+	"expo": {
+		"name": "Soundlane",
+		"slug": "soundlane",
+		"version": "1.0.0",
+		"orientation": "portrait",
+		"userInterfaceStyle": "dark",
+		"ios": {
+			"supportsTablet": true,
+			"infoPlist": {
+				"NSLocalNetworkUsageDescription": "Connect to your Soundlane preview server on this network."
+			}
+		},
+		"android": { "permissions": [], "blockedPermissions": ["android.permission.RECORD_AUDIO"] },
+		"plugins": [["expo-audio", { "microphonePermission": false }]]
+	}
+}

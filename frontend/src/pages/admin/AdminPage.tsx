@@ -14,12 +14,14 @@ const AdminPage = () => {
 	const { fetchAlbums, fetchSongs, fetchStats } = useMusicStore();
 
 	useEffect(() => {
+		if (!isAdmin) return;
 		fetchAlbums();
 		fetchSongs();
 		fetchStats();
-	}, [fetchAlbums, fetchSongs, fetchStats]);
+	}, [isAdmin, fetchAlbums, fetchSongs, fetchStats]);
 
-	if (!isAdmin && !isLoading) return <div>Unauthorized</div>;
+	if (isLoading) return <div>Checking access…</div>;
+	if (!isAdmin) return <div>Unauthorized</div>;
 
 	return (
 		<div

@@ -1,37 +1,69 @@
-<h1 align="center">Realtime Spotify Application ✨</h1>
+# Soundlane
 
-![Demo App](/frontend/public/screenshot-for-readme.png)
+A music discovery app for web, Android and iOS. Search by track or artist, save a favorite, and put another track next in the queue. The included guest preview plays eight original instrumental clips without cloud credentials.
 
-About:
+[![Soundlane checks](https://github.com/deepak-kapasia/Spotify-clone/actions/workflows/checks.yml/badge.svg)](https://github.com/deepak-kapasia/Spotify-clone/actions/workflows/checks.yml)
 
--   🎸 Listen to music, play next and previous songs
--   🔈 Update the volume with a slider
--   🎧 Admin dashboard to create albums and songs
--   💬 Real-time Chat App integrated into Spotify
--   👨🏼‍💼 Online/Offline status
--   👀 See what other users are listening to in real-time
--   📊 Aggregate data for the analytics page
--   🚀 And a lot more...
+![Soundlane web player with search, album filters, an illustrated sunset and a playback queue](docs/player.png)
 
-### Setup .env file in _backend_ folder
+## Try it locally
 
-```bash
-PORT=...
-MONGODB_URI=...
-ADMIN_EMAIL=...
-NODE_ENV=...
+Use Node.js 22.13 or newer on the 22, 24 or 26 release line. From the repository root, run
 
-CLOUDINARY_API_KEY=...
-CLOUDINARY_API_SECRET=...
-CLOUDINARY_CLOUD_NAME=...
-
-
-CLERK_PUBLISHABLE_KEY=...
-CLERK_SECRET_KEY=...
+```sh
+npm run setup
+npm run demo
 ```
 
-### Setup .env file in _frontend_ folder
+Open [the local player](http://127.0.0.1:4176). The Express server serves the compiled React app, a read-only SQLite catalog and the preview audio. The database is created in memory at startup. Guest likes stay in this browser.
 
-```bash
-VITE_CLERK_PUBLISHABLE_KEY=...
+1. Press **/** and search for **Cedar**. Try the **Quiet Hours** album filter or sort by title.
+2. Click a heart. Open **Liked tracks**, reload the page, and check that your selection is still there.
+3. Play **Afterglow**. Press **+** on **Coastline**, then use the seek bar to jump to the end. The player advances to **Coastline**.
+4. Open **Queue** to inspect the new order. Shuffle keeps the current track playing. Repeat wraps at the end of the queue.
+
+[See the phone-sized web layout](docs/phone-web.png)
+
+## React Native with Expo
+
+The [native client](mobile/App.tsx) uses a virtualized FlatList, Expo Audio and device-local AsyncStorage. It shares the REST catalog with the browser and supports search, pagination, likes, and previous, next and automatic track changes. Account sync, messages and admin tools are web features.
+
+For a physical device, use a trusted Wi-Fi network. Start the **guest** server on your computer with `HOST=0.0.0.0 npm run demo`. In a second terminal, replace the example address below with the computer's LAN address or an HTTPS preview server. Use an Expo SDK 58 compatible client.
+
+```sh
+EXPO_PUBLIC_SERVER_URL=http://192.168.1.10:4176 npm start --prefix mobile
 ```
+
+The iOS simulator can use the default server address. The Android emulator can use `http://10.0.2.2:4176`. If the device blocks plain HTTP, use HTTPS.
+
+## Connected web mode
+
+This mode needs a dedicated MongoDB database and a Clerk application. Copy [backend/.env.sample](backend/.env.sample) to `backend/.env` and [frontend/.env.sample](frontend/.env.sample) to `frontend/.env`. Configure Google sign-in in Clerk and allow the app's local redirect URLs.
+
+- Set `CLIENT_URL` to the exact web origin and `CLERK_ISSUER` to the issuer of the application's Clerk session tokens. Set the Clerk secret and publishable keys on the server. Only the publishable key belongs in the web build.
+- Set `MONGODB_URI` to the dedicated database. Connected mode reads its own songs and albums. The preview leaves that database untouched.
+- To upload tracks, configure Cloudinary and set `ADMIN_EMAIL` to the verified primary email of the admin. Use audio and artwork you have permission to publish.
+
+Run `npm run dev --prefix backend` and `npm run dev --prefix frontend` in separate terminals. Open [the development site](http://localhost:3000). Vite proxies API and Socket.IO requests to port 5000. For a single server build, run `npm run build` followed by `NODE_ENV=production npm start` with the correct public origin.
+
+## Design and trade-offs
+
+| Area | Implementation |
+| --- | --- |
+| [Discovery](frontend/src/pages/home/HomePage.tsx) | Search waits 280 ms after typing. AbortController cancels obsolete requests. Stable IDs, memoized rows and separate playback timing keep track lists independent of seek updates. |
+| [Catalog API](backend/src/catalog.js) | `GET /api/songs/search` accepts `q`, `album`, `sort`, `page` and `limit`. The response includes `items`, `total` and `nextPage`. Results use an ID tie-breaker. Pages contain at most 40 tracks. |
+| [SQLite](backend/src/demo.js) | A transaction seeds eight short previews. Bound parameters keep input separate from the statement. Indexes cover the album and sort fields. |
+| [MongoDB](backend/src/models/song.model.js) | The connected catalog uses compound indexes for recent and album views. Literal substring search can scan the catalog. A larger collection would benefit from a dedicated search index. |
+| [Library](backend/src/routes/library.route.js) | Signed-in listeners can list likes and use PUT or DELETE on `/api/library/:id`. An upsert and a unique owner/track index prevent duplicate likes across retries. |
+| [Sessions](backend/src/middleware/auth.middleware.js) | The server checks the JWT signature, issuer, expiry, session and authorized origin. The browser requests a current Clerk token for each API call and socket handshake. |
+| [Chat](backend/src/lib/socket.js) | Each verified listener has a private Socket.IO room. The server assigns the sender ID, validates the recipient and saves messages. Presence lasts until the last tab leaves. Presence state is local to one server process. |
+
+## Tests and container
+
+- `npm run check` runs API tests, web lint, the production web build and native type checking. The MongoDB tests start a disposable instance using a local binary or a download managed by mongodb-memory-server.
+- `npx playwright install chromium --only-shell` and `npm run test:web` run browser tests at desktop and phone sizes. These tests use the guest server, including actual media playback.
+- `npm run export --prefix mobile` creates Android and iOS JavaScript bundles. Device testing is a separate step.
+- `docker build -t soundlane .` and `docker run --rm -p 4176:4176 soundlane` run the guest preview as a non-root user. Check `/api/health` for readiness.
+- [GitHub Actions](.github/workflows/checks.yml) runs the checks and verifies the Docker image on pushes, pull requests and manual runs.
+
+The preview uses original Sound-generated instrumentals, split into short clips with fades, and custom landscape artwork. Track and artist names in the preview are fictional.
